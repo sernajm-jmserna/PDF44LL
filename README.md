@@ -5,28 +5,42 @@ A free PDF toolbox that runs entirely in your browser. No uploads, no account, n
 **Open the website:** https://YOUR-USERNAME.github.io/YOUR-REPO/  (replace with your GitHub Pages address)
 
 ## How to use
-1. Open the website in Chrome, Edge or Firefox.
-2. Click **INITIALIZE · OPEN PDF**, or drag and drop a PDF onto the page.
-3. Pick a tool from the left sidebar, then click **EXPORT** (or press Ctrl+S) to save.
+1. Open the website in Chrome, Edge, Firefox or Safari.
+2. Click **INITIALIZE · OPEN PDF**, or drop files anywhere on the page:
+   - one PDF opens it,
+   - several PDFs open **Combine**,
+   - images (JPG, PNG, WebP…) open **Images → PDF**.
+3. Pick a tool from the left sidebar, then click **EXPORT** (or press Ctrl+S) to download the result.
 
-Every edit can be undone with Ctrl+Z and redone with Ctrl+Y.
+Every edit can be undone with Ctrl+Z and redone with Ctrl+Y. Press **?** in the editor to see all keyboard shortcuts.
 
 ## Tools
-- **View:** continuous viewer, zoom, fit width, thumbnails, text search
-- **Pages:** organize (rotate, move, clone, delete), combine, split, insert blank page, extract pages, reverse order, crop
-- **Export:** pages as PNG or JPEG images (ZIP for several pages), extract text
-- **Edit:** watermark, page numbers, header and footer, add text, document info
+- **View:** continuous viewer, zoom (buttons or Ctrl+wheel), fit width or fit page, thumbnails, selectable text, search with highlighted matches
+- **Pages:** organize (drag to reorder, rotate, clone, delete, insert blank), combine, split (every N pages, one per page, custom ranges), extract, delete, rotate, insert blank pages, reverse order, crop with live preview
+- **Convert:** images → PDF, PDF → PNG or JPEG images (several pages download as a ZIP), extract text
+- **Edit:** watermark (with preview), page numbers, header and footer, add text (click to place), sign or add an image (draw a signature or upload one), flatten form fields
+- **Info:** edit document info, strip all metadata, properties
+
+Page ranges accept `1-3, 5, 8-`, `odd`, `even` or `last`. A blank range means all pages.
 
 ## Known limitations
-- Password-protected PDFs cannot be opened yet.
-- To combine files, pick all the PDFs to merge in the Combine panel, even if one is already open.
+- Password-protected PDFs open after you enter the password, but only for viewing, searching and exporting images or text. They can't be edited.
+- Text is added with the standard PDF fonts, which only cover Latin characters (no emoji, Cyrillic, Greek, Chinese and so on).
+- Combining keeps page content and links, but not bookmarks or fillable form fields.
+- Signatures are visual (an image on the page), not cryptographic digital signatures.
+- Scanned PDFs have no text layer, so search and text extraction find nothing (OCR isn't included).
 - Very large or scanned PDFs may be slow on older phones.
 
 ## Privacy
-All processing happens locally in your browser. The page makes no network requests and has no analytics or telemetry.
+All processing happens locally in your browser. Your files are never sent anywhere, and there are no analytics or telemetry. The only network requests are for the page itself and, when a document needs them, the decoder files in `pdfjs/` from the same site.
 
 ## Run it yourself
-`index.html` is the whole app. Host it on any static web server (GitHub Pages, Netlify, Cloudflare Pages) over HTTPS. Opening it by double-click may not work in every browser, because PDF.js needs a web origin for its worker.
+Upload `index.html` **and the `pdfjs` folder** to any static web server (GitHub Pages, Netlify, Cloudflare Pages).
+
+- `index.html` is the app itself, with pdf-lib and PDF.js built in.
+- `pdfjs/` holds decoders and data that PDF.js loads only when a document needs them: JPEG 2000 and JBIG2 images (common in scanned documents), Chinese/Japanese/Korean character maps, standard fonts and CMYK colour. They come from your own site, never from a third party. Without the folder, most PDFs still work, but those documents show blank images or missing text.
+
+You can also open `index.html` straight from your disk by double-clicking it. Everything works except the extras in `pdfjs/` (browsers block those for local files), and rendering is a little slower.
 
 ## Credits and licenses
-Built with [pdf-lib](https://github.com/Hopding/pdf-lib) (MIT) and [PDF.js](https://github.com/mozilla/pdf.js) by Mozilla (Apache-2.0), both embedded in `index.html`. Full notices are in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+Built with [pdf-lib](https://github.com/Hopding/pdf-lib) (MIT) and [PDF.js](https://github.com/mozilla/pdf.js) by Mozilla (Apache-2.0), both embedded in `index.html`. The `pdfjs/` folder contains files from the pdfjs-dist 6.3.289 package (OpenJPEG, PDFium, QCMS, Foxit and Liberation fonts and others); each folder includes its license files. Full notices are in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).

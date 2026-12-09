@@ -1,0 +1,47 @@
+# Changelog
+
+## 2.0
+
+### Fixed
+- **Edits could silently disappear.** After the first edit, later changes to the same page (for example a watermark followed by page numbers) were missing from the exported file. Every edit is now kept.
+- Organizing pages (rotate, move, clone, delete) rebuilt the whole file and threw away the document title, author and form fields. Pages are now rearranged in place, so these are kept.
+- Watermarks, page numbers, headers, footers and added text were sideways or off the page on rotated pages, and misplaced on cropped pages. They now appear upright, where you expect them.
+- The watermark wasn't centred when drawn at an angle.
+- Combine and the other "no document needed" tools did nothing when started from the home page.
+- The thumbnail sidebar showed empty boxes.
+- Undo history carried over into the next file you opened.
+- Pressing Esc in a tool panel left a blank screen.
+- Ctrl+Z inside a text box undid a document edit instead of the typing.
+- The `{title}` token in headers and footers wasn't replaced.
+- Properties always reported PDF version 1.7 and showed "Invalid Date" for dates.
+- Delete and Clone reported "0 pages" in their messages.
+- The page number in the toolbar lagged behind while scrolling.
+- Password-protected files failed to open. They now ask for the password and open read-only.
+- Characters the built-in fonts can't draw (emoji and so on) failed silently. You now get a clear message and nothing changes.
+- Opening `index.html` directly from disk didn't render PDFs.
+- Images inside scanned PDFs that use JPEG 2000 or JBIG2 compression were blank, and Chinese/Japanese/Korean text in non-embedded fonts was missing. The decoders now ship in the `pdfjs/` folder.
+- Phone photos with an EXIF rotation came out sideways and squashed in Images → PDF.
+- Esc didn't close a tool panel when the cursor was in one of its fields.
+- The page previews in tool panels overflowed the screen on phones.
+- Flatten failed with "Could not find page for PDFRef" after a page holding a form field had been deleted. Deleting pages now also removes the form fields that were on them, and Flatten copes with files where this happened elsewhere.
+- Flattening left the old form fields attached to the page, so other PDF readers could still show live fields on top of the flattened text. They are now removed.
+
+### New
+- Images → PDF (JPG, PNG, WebP, GIF, with page size, orientation and margin options)
+- Sign / add image: draw a signature or upload an image, then click on the page to place it
+- Flatten form fields
+- Strip all metadata (privacy)
+- Delete pages and Rotate pages by page range
+- Drag-and-drop reordering in Organize, plus hover buttons to rotate or delete one page
+- Selectable text in the viewer, and search that highlights every match with next and previous buttons
+- Live previews for watermark, crop, add text and add image
+- Click-to-place positioning for text and images
+- Page ranges everywhere (`1-3, 5, 8-`, `odd`, `even`), with live validation
+- Split shows the resulting files before you download
+- Combine: reorder files, remove files, include the open document
+- Page numbers: formats like "Page 1 of 9", outside-edge numbering for books, skipping a cover page
+- Header and footer: left, centre and right slots, plus `{file}` and `{title}` tokens
+- Fit-page zoom, Ctrl+wheel zoom, and keyboard navigation (press `?` for the list)
+- Undo and redo buttons in the top bar, plus an "unsaved" indicator and a warning before closing with unsaved changes
+- A progress indicator for long operations
+- Accessibility: keyboard-reachable tool cards, labelled buttons and support for reduced motion
