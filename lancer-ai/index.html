@@ -4,6 +4,12 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Lancer AI</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon-192.png">
+<meta name="theme-color" content="#0d1230">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
 <style>
 :root{
   --bg1:#05060f; --bg2:#0d1230; --panel:rgba(20,26,58,.72); --line:rgba(190,205,255,.14);
@@ -77,6 +83,7 @@ input,select,.fld{width:100%;background:#070a1d;border:1px solid var(--line);col
     <button class="primary" id="newChat">☾ New conversation</button>
     <div id="chats"></div>
     <button id="openSettings">⚙ Connect API key</button>
+    <button id="install" style="display:none">⬇ Install Lancer AI app</button>
   </aside>
   <main>
     <header>
@@ -343,6 +350,12 @@ $("testBtn").onclick=async()=>{
   catch(e){say('<span class="bad">'+esc(e.message)+'</span>')}
   cfg=prev;
 };
+
+let dip=null;
+addEventListener("beforeinstallprompt",e=>{e.preventDefault();dip=e;$("install").style.display=""});
+$("install").onclick=async()=>{if(!dip)return;dip.prompt();await dip.userChoice;dip=null;$("install").style.display="none"};
+addEventListener("appinstalled",()=>$("install").style.display="none");
+if("serviceWorker"in navigator&&location.protocol.startsWith("http"))navigator.serviceWorker.register("sw.js").catch(()=>{});
 
 setStatus();
 if(!chats.length)newChat();else{cur=chats[0];renderChats();render()}
