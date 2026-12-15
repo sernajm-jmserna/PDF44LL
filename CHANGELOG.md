@@ -1,5 +1,10 @@
 # Changelog
 
+## 2.1
+
+### New
+- **Compress** (Convert group): make a PDF smaller with Light (lossless repack, removes unused data), Medium (shrinks large images, text stays selectable) or Strong (pages become pictures). Shows the before and after size and lets you apply or discard. Undo works.
+
 ## 2.0
 
 ### Fixed
