@@ -2,14 +2,15 @@
 
 A free PDF toolbox that runs entirely in your browser. No uploads, no account, no tracking. Your files never leave your device.
 
-**Open the website:** https://YOUR-USERNAME.github.io/YOUR-REPO/  (replace with your GitHub Pages address)
+**Open the website:** https://sernajm-jmserna.github.io/PDF44LL/
 
 ## How to use
-1. Open the website in Chrome, Edge, Firefox or Safari.
+1. Open [the website](https://sernajm-jmserna.github.io/PDF44LL/) in Chrome, Edge, Firefox or Safari.
 2. Click **INITIALIZE · OPEN PDF**, or drop files anywhere on the page:
    - one PDF opens it,
    - several PDFs open **Combine**,
    - images (JPG, PNG, WebP…) open **Images → PDF**,
+   - a Word document (.docx) opens **Word → PDF**,
    - a PowerPoint file (.pptx) opens **PowerPoint → PDF**.
 3. Pick a tool from the left sidebar, then click **EXPORT** (or press Ctrl+S) to download the result.
 
@@ -17,10 +18,37 @@ Every edit can be undone with Ctrl+Z and redone with Ctrl+Y. Press **?** in the 
 
 ## Tools
 - **View:** continuous viewer, zoom (buttons or Ctrl+wheel), fit width or fit page, thumbnails, selectable text, search with highlighted matches
-- **Pages:** organize (drag to reorder, rotate, clone, delete, insert blank), combine, split (every N pages, one per page, custom ranges), extract, delete, rotate, insert blank pages, reverse order, crop with live preview
-- **Convert:** PDF → PowerPoint (.pptx, with editable text), PowerPoint → PDF, images → PDF, PDF → PNG or JPEG images (several pages download as a ZIP), extract text, **PDF Slimmer** (Light: lossless repack; Medium: shrink large images, text stays selectable; Strong: pages become pictures, smallest file; you see the new size before applying, and undo works)
+- **Pages:** organize (drag to reorder, rotate, clone, delete, insert blank), combine (reorder with ▲ ▼, or **Sort A → Z** by file name, with numbers in order: 2 before 10), split (every N pages, one per page, custom ranges), extract, delete, rotate, insert blank pages, reverse order, crop with live preview
+- **Convert:** PDF → Word (.docx, with editable text), Word → PDF, PDF → PowerPoint (.pptx, with editable text), PowerPoint → PDF, images → PDF, PDF → PNG or JPEG images (several pages download as a ZIP), extract text, **PDF Slimmer** (Light: lossless repack; Medium: shrink large images, text stays selectable; Strong: pages become pictures, smallest file; you see the new size before applying, and undo works)
 - **Edit:** watermark (with preview), page numbers, header and footer, add text (click to place), sign or add an image (draw a signature or upload one), flatten form fields
 - **Info:** edit document info, strip all metadata, properties
+
+### PDF ⇄ Word
+- **PDF → Word** reads each page and rebuilds it as a normal Word document. Text becomes paragraphs you can edit, keeping the font, size, colour, bold, italic, underline, alignment, indents and line spacing. Large type becomes Heading 1–3, so the document gets a navigation pane outline. It also keeps:
+  - bulleted and numbered lines, with hanging indents;
+  - two- and three-column layouts, as real Word columns;
+  - links;
+  - superscripts and subscripts;
+  - a header and footer repeated on every page (a changing page number becomes a page-number field).
+
+  Photos and drawn charts become pictures in the text. Boxes, shading and table lines are kept as pictures behind the text, so the page still looks the same. Pages that are mostly a form, a table or a sidebar layout keep each line of text in place, in a small text frame you can edit.
+
+  There are three options:
+  - **Editable text** (the default) builds flowing paragraphs, as described above.
+  - **Exact layout** keeps every line in place on every page. Use it for forms, flyers and other designed pages.
+  - **Pictures only** gives an exact copy of each page, but its text can't be edited.
+
+  Scanned pages with a text layer from OCR keep the scan as a picture, with the recognised words moved off it into editable text.
+- **Word → PDF** lays out the .docx and draws it right in the browser. Word itself isn't needed, and nothing is uploaded. It handles:
+  - styles, themes and fonts, with page, column and section breaks;
+  - headers and footers (first-page and odd/even too) and page numbers;
+  - lists and numbering, footnotes and endnotes;
+  - tables, including table styles, merged cells, repeated header rows and rows split across pages;
+  - tab stops with leaders, borders and shading;
+  - pictures, shapes and text boxes, inline or floating with text wrapping;
+  - charts, hyperlinks and multi-column sections.
+
+  The PDF's text can be searched and selected, and links stay clickable.
 
 Page ranges accept `1-3, 5, 8-`, `odd`, `even` or `last`. A blank range means all pages.
 
@@ -34,6 +62,21 @@ Page ranges accept `1-3, 5, 8-`, `odd`, `even` or `last`. A blank range means al
 - Very large or scanned PDFs may be slow on older phones.
 - **PDF → PowerPoint:** each slide is a picture of the page with the text laid on top as editable text boxes, one per line. Images, shapes and tables come across as part of the picture, not as separate objects you can edit. Rotated text, text drawn as outlines and scanned text stay in the picture. Fonts are matched by name, so if a font isn't installed PowerPoint substitutes one and lines can come out slightly wider or narrower.
 - **PowerPoint → PDF:** slides are drawn by PDF44LL itself (PowerPoint isn't needed), as a high-resolution picture per page with invisible text on top for search and selection. Searchable text covers Western European characters only. Animations, transitions, video, 3D effects and WordArt effects aren't reproduced. Images in EMF/WMF/TIFF format (often found in decks pasted from Excel or Visio) can't be drawn by browsers and are left blank. Charts support the common types (bar, column, line, area, pie, doughnut, scatter). Fonts the presentation uses must be installed on your computer to look identical; otherwise a similar font is used. Old binary `.ppt` files aren't supported; save them as `.pptx` first.
+
+- **PDF → Word:** a PDF stores where each letter goes, not paragraphs or tables, so PDF44LL works the structure out from the layout. Simple documents (reports, letters, papers, books) come out cleanly. Complex layouts may need some tidying, or the **Exact layout** option:
+  - Tables become tab-aligned lines over a picture of the table's lines, not Word tables.
+  - Text inside charts and diagrams stays part of the picture.
+  - Bullets drawn as graphics stay as small pictures.
+  - Forms lose their fields.
+
+  Fonts are matched by name (embedded TeX fonts map to Times New Roman, Arial or Courier New). If a font isn't installed, Word substitutes a similar one, so lines and pages can break slightly differently. Rotated text and text drawn as outlines stay in the pictures. Scanned pages without an OCR text layer come across as pictures (OCR isn't included). PDFs made by Word → PDF and PowerPoint → PDF are treated like scans with OCR, because their pages are pictures with invisible text.
+- **Word → PDF:**
+  - Fonts must be installed on your computer to match Word exactly; otherwise a similar font is used and line or page breaks can shift.
+  - Tracked changes are shown as accepted.
+  - Comments, form-field shading and macros aren't shown, and equations are drawn as plain text.
+  - WordArt effects, SmartArt layouts that aren't saved with a drawing, and EMF/WMF/TIFF pictures (common in documents pasted from Visio or older Office) can't be drawn and are left blank.
+  - Searchable text covers Western European characters only.
+  - Old binary `.doc` files and password-protected documents aren't supported; save them as `.docx` (without a password) first.
 
 ## Privacy
 All processing happens locally in your browser. Your files are never sent anywhere, and there are no analytics or telemetry. The only network requests are for the page itself and, when a document needs them, the decoder files in `pdfjs/` from the same site.

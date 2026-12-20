@@ -1,5 +1,35 @@
 # Changelog
 
+## 4.0
+
+### New
+- **PDF → Word.** Converts the PDF to an editable Word document (.docx). Text becomes real paragraphs with their fonts, sizes, colours, bold/italic/underline, alignment, indents, line spacing and spacing between paragraphs. It also keeps:
+  - headings (Heading 1–3, from the larger type);
+  - bulleted and numbered lines;
+  - two- and three-column pages, as Word columns;
+  - links, and superscripts/subscripts;
+  - repeated headers and footers, with the page number as a field;
+  - pages of different sizes.
+
+  Photos and charts become pictures in the text. Boxes, shading and table lines become pictures behind the text. Forms, tables and sidebar layouts keep each line of text in place. Scanned pages with OCR keep the scan as a picture behind editable text. There are three options: **Editable text**, **Exact layout** (every line stays where it is) and **Pictures only** (an exact, non-editable copy). Works with read-only (password-protected) files.
+- **Word → PDF.** Converts .docx (also .docm, .dotx) to PDF in the browser, with a preview of the first page. It has its own layout engine, which handles:
+  - paragraph and character styles, themes and theme fonts;
+  - sections with different page sizes, margins and columns;
+  - headers/footers (first page, odd/even) and page number fields;
+  - numbered and bulleted lists, footnotes and endnotes;
+  - tables (table styles, merged cells, repeated header rows, rows split across pages);
+  - tab stops with leaders, paragraph borders and shading, page borders;
+  - inline and floating pictures, shapes, text boxes and charts, with text wrapping;
+  - legacy form checkboxes.
+
+  The PDF's text can be searched and selected, and hyperlinks stay clickable.
+- Dropping or opening a .docx file goes straight to Word → PDF. Old .doc files and password-protected documents get a clear message.
+- **Sort A → Z** in Combine files: one click orders the files by name (ignores capitals; numbers in order, so "report 2" comes before "report 10").
+
+### Fixed
+- PDF → PowerPoint dropped short pieces of text such as commas and other punctuation that came straight after a word.
+- The footer showed version 2.0.
+
 ## 3.1
 
 ### New
