@@ -508,7 +508,7 @@ body.dragging .home-drop { border-color: var(--accent); background: var(--accent
   <h2 class="section-title">:: ALL_MODULES ::</h2>
   <div class="tool-grid" id="tool-grid"></div>
   <footer class="home-footer">
-    PDF44LL v2.0 · system.core: pdf-lib + pdf.js · status: <span class="status-online">● ONLINE</span> · fully local<br>
+    PDF44LL v3.1 · system.core: pdf-lib + pdf.js · status: <span class="status-online">● ONLINE</span> · fully local<br>
     Press <kbd>?</kbd> in the editor for keyboard shortcuts
   </footer>
 </div>
@@ -2358,7 +2358,7 @@ const PptxWriter = (() => {
 // PDF44LL v2 — Robotic PDF Tools — app layer (viewer, organizer, tools)
 // Libraries: pdf-lib (window.PDFLib) for editing, PDF.js (window.PDFJS) for rendering and text.
 
-const { PDFDocument, StandardFonts, rgb, degrees, PDFName } = window.PDFLib;
+const { PDFDocument, StandardFonts, rgb, degrees, PDFName, PDFDict, PDFArray, PDFRef, PDFRawStream } = window.PDFLib;
 
 const pdfjsReady = window.PDFJS
   ? Promise.resolve(window.PDFJS)
@@ -3559,6 +3559,7 @@ const TOOLS = [
   { id: "pdf-to-pptx", grp: "Convert", ico: "📊", name: "PDF → POWERPOINT", desc: "Turn pages into editable slides (.pptx)", ro: true, isNew: true },
   { id: "pptx-to-pdf", grp: "Convert", ico: "🎞", name: "POWERPOINT → PDF", desc: "Convert a .pptx presentation to PDF", noDoc: true, isNew: true },
   { id: "export-text", grp: "Convert", ico: "📝", name: "EXTRACT TEXT", desc: "Pull out the text, word count", ro: true },
+  { id: "compress", grp: "Convert", ico: "🗜", name: "PDF SLIMMER", desc: "Make the file smaller", isNew: true },
   { id: "watermark", grp: "Edit", ico: "💧", name: "WATERMARK", desc: "Stamp text across pages" },
   { id: "page-num", grp: "Edit", ico: "🔢", name: "PAGE NUMBERS", desc: "Number pages, any position" },
   { id: "header-footer", grp: "Edit", ico: "📃", name: "HEADER & FOOTER", desc: "Running text on every page" },
@@ -4629,8 +4630,212 @@ async function propsPanel() {
     el("div", { class: "file-list" }, sizeRows)));
 }
 
+/* ---------- compress (smaller file size) ---------- */
+// Lossless: remove objects nothing points to (old revisions, orphans, leftover xref data).
+function pruneUnreachable(doc) {
+  const ctx = doc.context;
+  const seen = new Set();
+  const work = [ctx.trailerInfo.Root, ctx.trailerInfo.Info].filter(Boolean);
+  while (work.length) {
+    let o = work.pop();
+    if (o instanceof PDFRef) { if (seen.has(o.tag)) continue; seen.add(o.tag); o = ctx.lookup(o); }
+    if (!o) continue;
+    if (o instanceof PDFRawStream) o = o.dict;
+    if (o instanceof PDFDict) for (const v of o.values()) work.push(v);
+    else if (o instanceof PDFArray) for (let i = 0; i < o.size(); i++) work.push(o.get(i));
+  }
+  let n = 0;
+  for (const [ref] of [...ctx.enumerateIndirectObjects()]) if (!seen.has(ref.tag)) { ctx.delete(ref); n++; }
+  return n;
+}
+const streamBytes = async (bytes, kind, mode) => {
+  const s = new Blob([bytes]).stream().pipeThrough(new (mode === "in" ? DecompressionStream : CompressionStream)(kind));
+  return new Uint8Array(await new Response(s).arrayBuffer());
+};
+// Lossless: Flate-compress streams that were stored raw (content streams, fonts, ...).
+async function deflateRawStreams(doc, setMsg) {
+  if (typeof CompressionStream === "undefined") return;
+  const ctx = doc.context;
+  let k = 0;
+  for (const [ref, obj] of [...ctx.enumerateIndirectObjects()]) {
+    if (!(obj instanceof PDFRawStream)) continue;
+    const d = obj.dict;
+    if (d.has(PDFName.of("Filter")) || obj.getContentsSize() < 512) continue;
+    const type = d.lookup(PDFName.of("Type"));
+    if (type === PDFName.of("Metadata") || type === PDFName.of("XRef") || type === PDFName.of("ObjStm")) continue;
+    const packed = await streamBytes(obj.getContents(), "deflate", "out");
+    if (packed.length >= obj.getContentsSize()) continue;
+    d.set(PDFName.of("Filter"), PDFName.of("FlateDecode"));
+    ctx.assign(ref, PDFRawStream.of(d, packed));
+    if (++k % 20 === 0) { setMsg(`Packing data… (${k})`); await tick(); }
+  }
+}
+function pngUnpredict(data, colors, bpc, columns) {
+  const bpp = Math.max(1, Math.ceil(colors * bpc / 8));
+  const row = Math.ceil(colors * bpc * columns / 8);
+  const rows = Math.floor(data.length / (row + 1));
+  const out = new Uint8Array(rows * row);
+  for (let r = 0; r < rows; r++) {
+    const f = data[r * (row + 1)], src = r * (row + 1) + 1, dst = r * row, prev = dst - row;
+    for (let i = 0; i < row; i++) {
+      const x = data[src + i];
+      const a = i >= bpp ? out[dst + i - bpp] : 0;
+      const b = r > 0 ? out[prev + i] : 0;
+      const c = r > 0 && i >= bpp ? out[prev + i - bpp] : 0;
+      let v;
+      switch (f) {
+        case 0: v = x; break;
+        case 1: v = x + a; break;
+        case 2: v = x + b; break;
+        case 3: v = x + ((a + b) >> 1); break;
+        case 4: { const p = a + b - c, pa = Math.abs(p - a), pb = Math.abs(p - b), pc = Math.abs(p - c); v = x + (pa <= pb && pa <= pc ? a : pb <= pc ? b : c); break; }
+        default: throw new Error("bad PNG filter");
+      }
+      out[dst + i] = v & 255;
+    }
+  }
+  return out;
+}
+// Lossy: re-encode big images as smaller JPEGs. Anything unusual is left untouched.
+async function recompressImages(doc, setMsg, { maxDim, quality }) {
+  const ctx = doc.context;
+  const N = s => PDFName.of(s);
+  const items = [...ctx.enumerateIndirectObjects()].filter(([, o]) => o instanceof PDFRawStream && o.dict.lookup(N("Subtype")) === N("Image") && o.getContentsSize() > 20000);
+  let done = 0, changed = 0;
+  for (const [ref, obj] of items) {
+    setMsg(`Shrinking images (${++done} of ${items.length})…`);
+    await tick();
+    try {
+      const d = obj.dict;
+      if (d.lookup(N("ImageMask"))?.asBoolean?.() || d.has(N("Mask")) || d.has(N("Decode"))) continue;
+      const w = d.lookup(N("Width"))?.asNumber(), h = d.lookup(N("Height"))?.asNumber();
+      const bpc = d.lookup(N("BitsPerComponent"))?.asNumber();
+      if (!w || !h || bpc !== 8) continue;
+      // colour space: only plain RGB / gray (or ICC profiles with 3 / 1 channels)
+      let cs = d.lookup(N("ColorSpace")), comps = 0;
+      if (cs instanceof PDFName) comps = cs === N("DeviceRGB") ? 3 : cs === N("DeviceGray") ? 1 : 0;
+      else if (cs instanceof PDFArray && cs.lookup(0) === N("ICCBased")) comps = cs.lookup(1)?.dict?.lookup(N("N"))?.asNumber() || 0;
+      if (comps !== 3 && comps !== 1) continue;
+      const sm = d.lookup(N("SMask"));
+      if (sm?.dict?.has(N("Matte"))) continue;
+      let f = d.lookup(N("Filter"));
+      if (f instanceof PDFArray) f = f.size() === 1 ? f.lookup(0) : null;
+      let bitmap;
+      if (f === N("DCTDecode")) {
+        bitmap = await createImageBitmap(new Blob([obj.getContents()], { type: "image/jpeg" }), { imageOrientation: "none" });
+        if (bitmap.width !== w || bitmap.height !== h) continue;
+      } else if (f === N("FlateDecode")) {
+        let dp = d.lookup(N("DecodeParms"));
+        if (dp instanceof PDFArray) dp = dp.lookup(0);
+        const pred = dp?.lookup(N("Predictor"))?.asNumber() || 1;
+        if (pred !== 1 && pred < 10) continue;
+        let raw = await streamBytes(obj.getContents(), "deflate", "in");
+        if (pred >= 10) raw = pngUnpredict(raw, dp.lookup(N("Colors"))?.asNumber() || 1, dp.lookup(N("BitsPerComponent"))?.asNumber() || 8, dp.lookup(N("Columns"))?.asNumber() || 1);
+        if (raw.length < w * h * comps) continue;
+        const rgba = new Uint8ClampedArray(w * h * 4);
+        for (let i = 0, p = 0, q = 0; i < w * h; i++, q += 4) {
+          if (comps === 3) { rgba[q] = raw[p++]; rgba[q + 1] = raw[p++]; rgba[q + 2] = raw[p++]; } else { rgba[q] = rgba[q + 1] = rgba[q + 2] = raw[p++]; }
+          rgba[q + 3] = 255;
+        }
+        bitmap = await createImageBitmap(new ImageData(rgba, w, h));
+      } else continue;
+      const scale = Math.min(1, maxDim / Math.max(w, h));
+      const nw = Math.max(1, Math.round(w * scale)), nh = Math.max(1, Math.round(h * scale));
+      const canvas = document.createElement("canvas");
+      canvas.width = nw; canvas.height = nh;
+      const g = canvas.getContext("2d");
+      g.fillStyle = "#fff"; g.fillRect(0, 0, nw, nh);
+      g.imageSmoothingQuality = "high";
+      g.drawImage(bitmap, 0, 0, nw, nh);
+      bitmap.close?.();
+      const blob = await canvasToBlob(canvas, "image/jpeg", quality);
+      canvas.width = canvas.height = 0;
+      if (blob.size > obj.getContentsSize() * 0.9) continue; // not worth it
+      const spec = { Type: "XObject", Subtype: "Image", Width: nw, Height: nh, ColorSpace: "DeviceRGB", BitsPerComponent: 8, Filter: "DCTDecode" };
+      const smRef = d.get(N("SMask"));
+      if (smRef) spec.SMask = smRef;
+      ctx.assign(ref, ctx.stream(new Uint8Array(await blob.arrayBuffer()), spec));
+      changed++;
+    } catch (e) { /* undecodable image: keep the original */ }
+  }
+  return changed;
+}
+// Strongest: every page becomes a JPEG picture.
+async function rasterizeDocument(setMsg, { dpi, quality, keepInfo }) {
+  const out = await newDoc();
+  for (let i = 0; i < S.pages.length; i++) {
+    setMsg(`Flattening page ${i + 1} of ${S.pages.length}…`);
+    const { w, h } = effectiveSize(S.pages[i]);
+    const { canvas } = await renderToCanvas(i, w * dpi / 72, { dpr: 1 });
+    const blob = await canvasToBlob(canvas, "image/jpeg", quality);
+    canvas.width = canvas.height = 0;
+    const img = await out.embedJpg(new Uint8Array(await blob.arrayBuffer()));
+    const page = out.addPage([w, h]);
+    page.drawImage(img, { x: 0, y: 0, width: w, height: h });
+    await tick();
+  }
+  if (keepInfo && S.libDoc) {
+    const t = S.libDoc.getTitle(), a = S.libDoc.getAuthor();
+    if (t) out.setTitle(t);
+    if (a) out.setAuthor(a);
+  }
+  return out.save();
+}
+async function compressBytes(kind, stripMeta, setMsg) {
+  if (kind === "strong") return rasterizeDocument(setMsg, { dpi: 110, quality: 0.6, keepInfo: !stripMeta });
+  setMsg("Reading file…");
+  const doc = await PDFDocument.load(S.bytes, LOAD_OPTS);
+  if (stripMeta) {
+    const info = doc.getInfoDict();
+    for (const key of info.keys()) info.delete(key);
+    doc.catalog.delete(PDFName.of("Metadata"));
+  }
+  if (kind === "medium") await recompressImages(doc, setMsg, { maxDim: 1600, quality: 0.7 });
+  setMsg("Removing unused data…");
+  pruneUnreachable(doc);
+  await deflateRawStreams(doc, setMsg);
+  setMsg("Saving…");
+  return doc.save({ useObjectStreams: true });
+}
+function compressPanel() {
+  const strip = checkbox("Also remove metadata (title, author, dates)", false);
+  const result = el("div");
+  const showResult = (label, bytes) => {
+    const before = S.bytes.length, after = bytes.length, pct = Math.round((1 - after / before) * 100);
+    result.innerHTML = "";
+    result.append(el("div", { class: "notice info" }, `${label}: ${fmtSize(before)} → ${fmtSize(after)} (${pct}% smaller). Nothing changes until you apply it.`),
+      actions(ghost("Discard", () => { result.innerHTML = ""; }), primary("Apply", async () => {
+        const ok = await task("Applying…", async setMsg => {
+          const prev = S.bytes;
+          S.libDoc = await PDFDocument.load(bytes, LOAD_OPTS);
+          undoStack.push(prev);
+          if (undoStack.length > MAX_UNDO) undoStack.shift();
+          redoStack.length = 0;
+          setMsg("Refreshing view…");
+          await refreshView(bytes);
+          toast(`Slimmed to ${fmtSize(after)}`, "ok");
+          return true;
+        });
+        if (ok) closePanel();
+      })));
+  };
+  const run = (kind, label) => task("Slimming…", async setMsg => {
+    result.innerHTML = "";
+    const bytes = await compressBytes(kind, strip.input.checked, setMsg);
+    if (bytes.length >= S.bytes.length * 0.99) { toast("That setting couldn't make this file any smaller, so nothing was changed.", ""); return; }
+    showResult(label, bytes);
+  });
+  const opt = (kind, title, text, label) => el("button", { class: "btn ghost", style: "display:block;width:100%;text-align:left;margin-bottom:8px;white-space:normal", onclick: () => run(kind, label) },
+    el("strong", {}, title), el("div", { class: "hint" }, text));
+  openPanel(panelCard("PDF Slimmer", `Current size: ${fmtSize(S.bytes.length)}. Pick a setting; you'll see the new size before anything is changed. Everything happens on your device.`,
+    opt("light", "Light · no quality loss", "Repacks the file and removes unused data. Text and images stay exactly the same. Helps most on files saved by editors.", "Light"),
+    opt("medium", "Medium · smaller images", "Shrinks large images (up to about 1600 px, JPEG quality 70). Text stays sharp and selectable. Best for scans and photos.", "Medium"),
+    opt("strong", "Strong · pages become pictures", "Smallest file, but text can no longer be selected or searched, and links and form fields are lost.", "Strong"),
+    strip.row, result));
+}
+
 const PANELS = {
-  combine: () => combinePanel(), split: splitPanel, extract: extractPanel, "delete-pages": deletePagesPanel, rotate: rotatePanel,
+  compress: compressPanel, combine: () => combinePanel(), split: splitPanel, extract: extractPanel, "delete-pages": deletePagesPanel, rotate: rotatePanel,
   "insert-blank": insertBlankPanel, crop: cropPanel, "images-to-pdf": () => imagesPanel(), "export-img": exportImgPanel, "pdf-to-pptx": pdfToPptxPanel, "pptx-to-pdf": () => pptxToPdfPanel(),
   "export-text": exportTextPanel, watermark: watermarkPanel, "page-num": pageNumPanel, "header-footer": headerFooterPanel,
   "add-text": addTextPanel, "add-image": addImagePanel, flatten: flattenPanel, metadata: metadataPanel, "info-props": propsPanel,

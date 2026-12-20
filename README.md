@@ -18,7 +18,7 @@ Every edit can be undone with Ctrl+Z and redone with Ctrl+Y. Press **?** in the 
 ## Tools
 - **View:** continuous viewer, zoom (buttons or Ctrl+wheel), fit width or fit page, thumbnails, selectable text, search with highlighted matches
 - **Pages:** organize (drag to reorder, rotate, clone, delete, insert blank), combine, split (every N pages, one per page, custom ranges), extract, delete, rotate, insert blank pages, reverse order, crop with live preview
-- **Convert:** PDF → PowerPoint (.pptx, with editable text), PowerPoint → PDF, images → PDF, PDF → PNG or JPEG images (several pages download as a ZIP), extract text
+- **Convert:** PDF → PowerPoint (.pptx, with editable text), PowerPoint → PDF, images → PDF, PDF → PNG or JPEG images (several pages download as a ZIP), extract text, **PDF Slimmer** (Light: lossless repack; Medium: shrink large images, text stays selectable; Strong: pages become pictures, smallest file; you see the new size before applying, and undo works)
 - **Edit:** watermark (with preview), page numbers, header and footer, add text (click to place), sign or add an image (draw a signature or upload one), flatten form fields
 - **Info:** edit document info, strip all metadata, properties
 
@@ -30,6 +30,7 @@ Page ranges accept `1-3, 5, 8-`, `odd`, `even` or `last`. A blank range means al
 - Combining keeps page content and links, but not bookmarks or fillable form fields.
 - Signatures are visual (an image on the page), not cryptographic digital signatures.
 - Scanned PDFs have no text layer, so search and text extraction find nothing (OCR isn't included).
+- PDF Slimmer: Medium only touches plain RGB/gray JPEG and Flate images (others are left alone), and Strong removes selectable text, links and form fields. If a setting can't make the file smaller, nothing is changed.
 - Very large or scanned PDFs may be slow on older phones.
 - **PDF → PowerPoint:** each slide is a picture of the page with the text laid on top as editable text boxes, one per line. Images, shapes and tables come across as part of the picture, not as separate objects you can edit. Rotated text, text drawn as outlines and scanned text stay in the picture. Fonts are matched by name, so if a font isn't installed PowerPoint substitutes one and lines can come out slightly wider or narrower.
 - **PowerPoint → PDF:** slides are drawn by PDF44LL itself (PowerPoint isn't needed), as a high-resolution picture per page with invisible text on top for search and selection. Searchable text covers Western European characters only. Animations, transitions, video, 3D effects and WordArt effects aren't reproduced. Images in EMF/WMF/TIFF format (often found in decks pasted from Excel or Visio) can't be drawn by browsers and are left blank. Charts support the common types (bar, column, line, area, pie, doughnut, scatter). Fonts the presentation uses must be installed on your computer to look identical; otherwise a similar font is used. Old binary `.ppt` files aren't supported; save them as `.pptx` first.

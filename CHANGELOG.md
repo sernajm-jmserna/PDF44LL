@@ -1,5 +1,10 @@
 # Changelog
 
+## 3.1
+
+### New
+- **PDF Slimmer** (Convert group): make a PDF smaller with Light (lossless repack, removes unused data), Medium (shrinks large images, text stays selectable) or Strong (pages become pictures). Shows the before and after size and lets you apply or discard. Undo works.
+
 ## 3.0
 
 ### New
