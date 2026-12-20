@@ -1,6 +1,6 @@
 # Third-party notices
 
-PDF44LL embeds the following open-source libraries inside `index.html`, and ships files from the PDF.js distribution in the `pdfjs/` folder (see the end of this file).
+PDF44LL embeds the following open-source libraries and data inside `index.html`, and ships files from the PDF.js distribution in the `pdfjs/` folder (see the end of this file).
 
 ## pdf-lib 1.17.1 — MIT License
 Source: https://github.com/Hopding/pdf-lib
@@ -23,6 +23,34 @@ Licensed under the Apache License, Version 2.0 (the "License"); you may not use 
 http://www.apache.org/licenses/LICENSE-2.0
 
 Unless required by applicable law or agreed to in writing, software distributed under the License is distributed on an "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied. See the License for the specific language governing permissions and limitations under the License.
+
+## fflate 0.8.2 — MIT License
+Source: https://github.com/101arrowz/fflate (used to read and write PowerPoint files, which are ZIP archives)
+
+MIT License
+
+Copyright (c) 2023 Arjun Barrett
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+## Office Open XML preset shape definitions (ECMA-376)
+The geometry of PowerPoint's 187 preset shapes is taken from `presetShapeDefinitions.xml`, part of the ECMA-376 Office Open XML standard (Ecma International, https://ecma-international.org/publications-and-standards/standards/ecma-376/), in the copy distributed with Apache POI 5.3.0 (Apache License 2.0, https://poi.apache.org). It is embedded in `index.html` in compressed form.
 
 ## Files in `pdfjs/` (from pdfjs-dist 6.3.289)
 Each folder contains the original license files. In summary:

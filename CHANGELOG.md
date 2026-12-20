@@ -1,9 +1,12 @@
 # Changelog
 
-## 2.1
+## 3.0
 
 ### New
-- **Compress** (Convert group): make a PDF smaller with Light (lossless repack, removes unused data), Medium (shrinks large images, text stays selectable) or Strong (pages become pictures). Shows the before and after size and lets you apply or discard. Undo works.
+- **PDF → PowerPoint.** Turns pages into slides in a .pptx file. Choose **Editable text** (text becomes text boxes with the original font, size, colour, bold and italic, over a picture of the rest of the page) or **Pictures only** (each slide looks exactly like the page). Works with rotated and cropped pages, pages of mixed sizes, and read-only (password-protected) files. Invisible OCR text in scanned PDFs is left out, so it doesn't cover the scan.
+- **PowerPoint → PDF.** Converts .pptx (also .ppsx, .potx, .pptm) to PDF right in the browser, with a preview of the first slide. Handles themes, slide masters and layouts, backgrounds (solid, gradient, picture, texture), all 187 standard PowerPoint shapes and custom shapes, pictures with cropping, text with wrapping, autofit, bullets and numbering, tables (including the default table style), groups, SmartArt, common charts, and hidden slides (optional). The PDF's text can be searched and selected.
+- Dropping or opening a .pptx file goes straight to PowerPoint → PDF. Old .ppt files and other office formats get a clear message instead of "That isn't a PDF file".
+
 
 ## 2.0
 
