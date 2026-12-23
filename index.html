@@ -508,7 +508,7 @@ body.dragging .home-drop { border-color: var(--accent); background: var(--accent
   <h2 class="section-title">:: ALL_MODULES ::</h2>
   <div class="tool-grid" id="tool-grid"></div>
   <footer class="home-footer">
-    PDF44LL v3.1 · system.core: pdf-lib + pdf.js · status: <span class="status-online">● ONLINE</span> · fully local<br>
+    PDF44LL v3.2 · system.core: pdf-lib + pdf.js · status: <span class="status-online">● ONLINE</span> · fully local<br>
     Press <kbd>?</kbd> in the editor for keyboard shortcuts
   </footer>
 </div>
@@ -3559,6 +3559,7 @@ const TOOLS = [
   { id: "pdf-to-pptx", grp: "Convert", ico: "📊", name: "PDF → POWERPOINT", desc: "Turn pages into editable slides (.pptx)", ro: true, isNew: true },
   { id: "pptx-to-pdf", grp: "Convert", ico: "🎞", name: "POWERPOINT → PDF", desc: "Convert a .pptx presentation to PDF", noDoc: true, isNew: true },
   { id: "export-text", grp: "Convert", ico: "📝", name: "EXTRACT TEXT", desc: "Pull out the text, word count", ro: true },
+  { id: "ocr", grp: "Convert", ico: "🔍", name: "OCR · READ SCANS", desc: "Make scanned pages searchable", isNew: true },
   { id: "compress", grp: "Convert", ico: "🗜", name: "PDF SLIMMER", desc: "Make the file smaller", isNew: true },
   { id: "watermark", grp: "Edit", ico: "💧", name: "WATERMARK", desc: "Stamp text across pages" },
   { id: "page-num", grp: "Edit", ico: "🔢", name: "PAGE NUMBERS", desc: "Number pages, any position" },
@@ -4142,7 +4143,7 @@ async function exportTextPanel() {
     const words = (all.match(/\S+/g) || []).length;
     stats.textContent = `${words.toLocaleString()} words · ${all.replace(/\s/g, "").length.toLocaleString()} characters (no spaces) · ${plural(S.pages.length, "page")}`;
     const empty = pagesText.filter(t => !t.trim()).length;
-    if (empty) stats.textContent += ` · ${plural(empty, "page")} without text (scanned images need OCR, which isn't supported)`;
+    if (empty) stats.textContent += ` · ${plural(empty, "page")} without text (scanned pages: run the OCR tool first)`;
   };
   markers.input.onchange = fill;
   openPanel(panelCard("Extract text", null, stats, markers.row, area,
@@ -4834,8 +4835,123 @@ function compressPanel() {
     strip.row, result));
 }
 
+/* ---------- OCR (recognize text in scanned pages) ---------- */
+// Tesseract.js runs on this device. Its files live in the ocr/ folder next to index.html and load only when OCR is used.
+let tesseractLoad = null;
+function loadTesseract() {
+  if (window.Tesseract) return Promise.resolve(window.Tesseract);
+  if (!tesseractLoad) tesseractLoad = new Promise((res, rej) => {
+    const s = document.createElement("script");
+    s.src = new URL("ocr/tesseract.min.js", location.href).href;
+    s.onload = () => res(window.Tesseract);
+    s.onerror = () => { tesseractLoad = null; rej(new UserError("The OCR files weren't found. Upload the ocr folder next to index.html. (Opening index.html straight from disk can't run OCR either.)")); };
+    document.head.append(s);
+  });
+  return tesseractLoad;
+}
+async function createOcrWorker(onProgress) {
+  const T = await loadTesseract();
+  const abs = p => new URL(p, location.href).href.replace(/\/$/, "");
+  try {
+    return await T.createWorker("eng", 1, {
+      workerPath: abs("ocr/worker.min.js"), corePath: abs("ocr"), langPath: abs("ocr/lang"),
+      gzip: true, cacheMethod: "none", workerBlobURL: true,
+      logger: m => { if (m.status === "recognizing text") onProgress?.(m.progress); },
+    });
+  } catch (e) {
+    console.error(e);
+    throw new UserError("The OCR engine couldn't start. Make sure the ocr folder is uploaded next to index.html and that you opened the site over the web, not from a file.");
+  }
+}
+// Put the recognized words on the page as invisible text, so it can be searched, selected and copied.
+function addOcrText(pdfPage, font, charset, words, canvasW, canvasH) {
+  const f = pageFrame(pdfPage);
+  const kx = f.W / canvasW, ky = f.H / canvasH;
+  const key = pdfPage.node.newFontDictionary(font.name, font.ref);
+  const ops = [PDFLib.pushGraphicsState(), PDFLib.beginText(), PDFLib.setTextRenderingMode(PDFLib.TextRenderingMode.Invisible)];
+  const a = f.r * Math.PI / 180, c = Math.cos(a), s = Math.sin(a);
+  let n = 0;
+  for (const w of words) {
+    const str = [...w.text].map(ch => (charset.has(ch.codePointAt(0)) ? ch : "")).join("");
+    if (!str.trim() || w.confidence < 30) continue;
+    const bw = (w.bbox.x1 - w.bbox.x0) * kx, bh = (w.bbox.y1 - w.bbox.y0) * ky;
+    const size = Math.max(1, bh * 0.85);
+    const natural = font.widthOfTextAtSize(str, size);
+    if (!(natural > 0) || !(bw > 0)) continue;
+    const squeeze = Math.max(10, Math.min(1000, bw / natural * 100));
+    const p = toUser(f, w.bbox.x0 * kx, f.H - w.bbox.y1 * ky + bh * 0.2);
+    ops.push(PDFLib.setFontAndSize(key, size), PDFLib.setCharacterSqueeze(squeeze),
+      PDFLib.setTextMatrix(c, s, -s, c, p.x, p.y), PDFLib.showText(font.encodeText(str)));
+    n++;
+  }
+  ops.push(PDFLib.endText(), PDFLib.popGraphicsState());
+  if (n) pdfPage.pushOperators(...ops);
+  return n;
+}
+async function ocrBytes(idxs, { dpi, skipText }, setMsg) {
+  const doc = await PDFDocument.load(S.bytes, LOAD_OPTS);
+  const font = await doc.embedFont(StandardFonts.Helvetica);
+  const charset = new Set(font.getCharacterSet());
+  setMsg("Starting the OCR engine (first time takes a few seconds)…");
+  let cur = "";
+  const worker = await createOcrWorker(p => setMsg(`${cur} · ${Math.round(p * 100)}%`));
+  let pages = 0, words = 0, skipped = 0;
+  try {
+    for (let k = 0; k < idxs.length; k++) {
+      const i = idxs[k];
+      cur = `Reading page ${k + 1} of ${idxs.length}`;
+      setMsg(cur);
+      if (skipText && (await pageToText(i).catch(() => "")).replace(/\s/g, "").length > 20) { skipped++; continue; }
+      const { w } = effectiveSize(S.pages[i]);
+      const { canvas } = await renderToCanvas(i, w * dpi / 72, { dpr: 1 });
+      const { data } = await worker.recognize(canvas, {}, { blocks: true });
+      const list = [];
+      for (const b of data.blocks || []) for (const p of b.paragraphs || []) for (const l of p.lines || []) for (const wd of l.words || []) list.push(wd);
+      const n = addOcrText(doc.getPage(i), font, charset, list, canvas.width, canvas.height);
+      canvas.width = canvas.height = 0;
+      if (n) { pages++; words += n; }
+      await tick();
+    }
+  } finally { await worker.terminate(); }
+  setMsg("Saving…");
+  return { bytes: await doc.save(), pages, words, skipped };
+}
+async function ocrPanel() {
+  const rf = rangeField("Pages", selDefault());
+  const q = el("select", {}, el("option", { value: "200" }, "Standard (200 dpi)"), el("option", { value: "300" }, "High (300 dpi, slower, better for small print)"));
+  const skip = checkbox("Skip pages that already have text", true);
+  const result = el("div");
+  const showResult = ({ bytes, pages, words, skipped }) => {
+    result.innerHTML = "";
+    const extra = skipped ? ` ${plural(skipped, "page")} already had text and was skipped.` : "";
+    if (!words) { result.append(el("div", { class: "notice info" }, "No text was found." + extra)); return; }
+    result.append(el("div", { class: "notice info" }, `Found ${words.toLocaleString()} words on ${plural(pages, "page")}.${extra} The file will look exactly the same, but its text can now be searched and selected. Nothing changes until you apply it.`),
+      actions(ghost("Discard", () => { result.innerHTML = ""; }), primary("Apply", async () => {
+        const ok = await task("Applying…", async setMsg => {
+          const prev = S.bytes;
+          S.libDoc = await PDFDocument.load(bytes, LOAD_OPTS);
+          undoStack.push(prev);
+          if (undoStack.length > MAX_UNDO) undoStack.shift();
+          redoStack.length = 0;
+          setMsg("Refreshing view…");
+          await refreshView(bytes);
+          toast(`Text added to ${plural(pages, "page")}`, "ok");
+          return true;
+        });
+        if (ok) closePanel();
+      })));
+  };
+  openPanel(panelCard("OCR · recognize text", "Reads the text in scanned pages and adds it as an invisible layer, so the document becomes searchable and you can select, copy and extract its text. English only. Everything happens on your device.",
+    rf, field("Quality", q), skip.row,
+    actions(primary("Recognize text", () => task("Recognizing text…", async setMsg => {
+      result.innerHTML = "";
+      showResult(await ocrBytes(rf.get(), { dpi: +q.value, skipText: skip.input.checked }, setMsg));
+    }))),
+    result));
+}
+
 const PANELS = {
-  compress: compressPanel, combine: () => combinePanel(), split: splitPanel, extract: extractPanel, "delete-pages": deletePagesPanel, rotate: rotatePanel,
+  ocr: ocrPanel, compress: compressPanel, combine: () => combinePanel(), split: splitPanel, extract: extractPanel, "delete-pages": deletePagesPanel, rotate: rotatePanel,
   "insert-blank": insertBlankPanel, crop: cropPanel, "images-to-pdf": () => imagesPanel(), "export-img": exportImgPanel, "pdf-to-pptx": pdfToPptxPanel, "pptx-to-pdf": () => pptxToPdfPanel(),
   "export-text": exportTextPanel, watermark: watermarkPanel, "page-num": pageNumPanel, "header-footer": headerFooterPanel,
   "add-text": addTextPanel, "add-image": addImagePanel, flatten: flattenPanel, metadata: metadataPanel, "info-props": propsPanel,

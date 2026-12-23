@@ -64,3 +64,10 @@ Each folder contains the original license files. In summary:
 | `pdfjs/wasm/jbig2*` | JBIG2 image decoder | BSD-style (PDFium Authors) and Apache 2.0, see `LICENSE_JBIG2`, `LICENSE_PDFJS_JBIG2` |
 | `pdfjs/wasm/qcms_bg.wasm` | ICC colour management | MIT, see `LICENSE_QCMS`, `LICENSE_PDFJS_QCMS` |
 | `pdfjs/iccs/` | CMYK colour profile | CC0 1.0, see `iccs/LICENSE` |
+
+
+## Tesseract.js, Tesseract OCR engine and English language data (`ocr/` folder)
+
+- **tesseract.js** 7.0.0 and **tesseract.js-core** 7.0.0 (WebAssembly build of the Tesseract OCR engine): Apache License 2.0. Licenses are included as `ocr/LICENSE-tesseract.js.txt` and `ocr/LICENSE-tesseract.js-core.txt`.
+- **English language data** (`ocr/lang/eng.traineddata.gz`, tessdata_best, integer model, from `@tesseract.js-data/eng` 1.0.0): Apache License 2.0, from the tesseract-ocr/tessdata_best project.
+- Bundled runtime helpers in `tesseract.min.js` and `worker.min.js` (for example regenerator-runtime, MIT) are credited in the `.LICENSE.txt` files next to them.

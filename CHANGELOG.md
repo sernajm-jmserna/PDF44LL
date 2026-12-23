@@ -1,5 +1,10 @@
 # Changelog
 
+## 3.2
+
+### New
+- **OCR · Read scans** (Convert group): recognizes the text in scanned pages (English) and adds it as an invisible layer. The pages look exactly the same, but the document becomes searchable and its text can be selected, copied and extracted. Choose the pages and the quality (200 or 300 dpi), skip pages that already have text, and see the result before applying. Works on rotated and cropped pages. Undo works. The engine (Tesseract.js) runs on your device and loads from the new `ocr/` folder only when you use OCR.
+
 ## 3.1
 
 ### New
