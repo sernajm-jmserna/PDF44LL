@@ -508,8 +508,9 @@ body.dragging .home-drop { border-color: var(--accent); background: var(--accent
   <h2 class="section-title">:: ALL_MODULES ::</h2>
   <div class="tool-grid" id="tool-grid"></div>
   <footer class="home-footer">
-    PDF44LL v4.1 · system.core: pdf-lib + pdf.js · status: <span class="status-online">● ONLINE</span> · fully local<br>
-    Press <kbd>?</kbd> in the editor for keyboard shortcuts
+    PDF44LL v4.2 · system.core: pdf-lib + pdf.js · status: <span class="status-online">● ONLINE</span> · fully local<br>
+    Press <kbd>?</kbd> in the editor for keyboard shortcuts<br>
+    <button class="btn ghost" id="tip-btn" type="button">☕ Buy me a coffee</button>
   </footer>
 </div>
 
@@ -7165,6 +7166,17 @@ window.addEventListener("beforeunload", e => { if (isDirty()) { e.preventDefault
 /* ================= INIT ================= */
 renderHomeTools();
 updateChrome();
+
+// Optional tip: shows a payment QR. Nothing is sent anywhere.
+$("#tip-btn").addEventListener("click", () => modal({
+  title: "☕ Buy me a coffee",
+  body: el("div", { style: "text-align:center" },
+    el("p", { style: "margin:0 0 12px" }, "PDF44LL is free and runs entirely on your device. If it saved you time, you can say thanks with a small tip. Totally optional."),
+    el("img", { src: "tip-qr.png", alt: "BPI InstaPay QR code for JM Serna", style: "width:100%;max-width:300px;border-radius:12px;background:#fff" }),
+    el("p", { class: "hint", style: "margin:10px 0 0" }, "Scan with your banking app (BPI InstaPay QR). Transfer fees may apply.")),
+  ok: "Close", cancel: null,
+}));
+
 window.__pdf44ll = { S, pruneOrphanFields, loadPdf, parseRange, parseRangeGroups, PPTX, PptxWriter }; // for debugging and tests
 
 /* ================= PDF ⇄ POWERPOINT ================= */

@@ -1,5 +1,10 @@
 # Changelog
 
+## 4.2
+
+### New
+- **Buy me a coffee**: an optional tip button in the home footer that shows a payment QR. Nothing is sent anywhere.
+
 ## 4.1
 
 ### New
