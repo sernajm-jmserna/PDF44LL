@@ -1,6 +1,6 @@
 # Third-party notices
 
-PDF44LL embeds the following open-source libraries and data inside `index.html`, and ships files from the PDF.js distribution in the `pdfjs/` folder (see the end of this file).
+PDF44LL embeds the following open-source libraries and data inside `index.html`, ships files from the PDF.js distribution in the `pdfjs/` folder, and ships the OCR engine and English language data in the `ocr/` folder (see the end of this file).
 
 ## pdf-lib 1.17.1 — MIT License
 Source: https://github.com/Hopding/pdf-lib

@@ -69,7 +69,7 @@ Page ranges accept `1-3, 5, 8-`, `odd`, `even` or `last`. A blank range means al
   - Bullets drawn as graphics stay as small pictures.
   - Forms lose their fields.
 
-  Fonts are matched by name (embedded TeX fonts map to Times New Roman, Arial or Courier New). If a font isn't installed, Word substitutes a similar one, so lines and pages can break slightly differently. Rotated text and text drawn as outlines stay in the pictures. Scanned pages without an OCR text layer come across as pictures (OCR isn't included). PDFs made by Word → PDF and PowerPoint → PDF are treated like scans with OCR, because their pages are pictures with invisible text.
+  Fonts are matched by name (embedded TeX fonts map to Times New Roman, Arial or Courier New). If a font isn't installed, Word substitutes a similar one, so lines and pages can break slightly differently. Rotated text and text drawn as outlines stay in the pictures. Scanned pages without a text layer come across as pictures; run **OCR** first to get editable text. PDFs made by Word → PDF and PowerPoint → PDF are treated like scans with OCR, because their pages are pictures with invisible text.
 - **Word → PDF:**
   - Fonts must be installed on your computer to match Word exactly; otherwise a similar font is used and line or page breaks can shift.
   - Tracked changes are shown as accepted.
@@ -79,7 +79,7 @@ Page ranges accept `1-3, 5, 8-`, `odd`, `even` or `last`. A blank range means al
   - Old binary `.doc` files and password-protected documents aren't supported; save them as `.docx` (without a password) first.
 
 ## Privacy
-All processing happens locally in your browser. Your files are never sent anywhere, and there are no analytics or telemetry. The only network requests are for the page itself and, when a document needs them, the decoder files in `pdfjs/` from the same site.
+All processing happens locally in your browser. Your files are never sent anywhere, and there are no analytics or telemetry. The only network requests are for the page itself and, when needed, the decoder files in `pdfjs/` (for some scanned or non-Latin documents) and the OCR engine in `ocr/` (when you use OCR), all from the same site.
 
 ## Run it yourself
 Upload `index.html` **and the `pdfjs` and `ocr` folders** to any static web server (GitHub Pages, Netlify, Cloudflare Pages).
@@ -88,7 +88,7 @@ Upload `index.html` **and the `pdfjs` and `ocr` folders** to any static web serv
 - `ocr/` holds the OCR engine (Tesseract.js, WebAssembly) and the English language data. It loads only when you use OCR, and it needs the site to be served over the web (OCR doesn't work from a file on disk).
 - `pdfjs/` holds decoders and data that PDF.js loads only when a document needs them: JPEG 2000 and JBIG2 images (common in scanned documents), Chinese/Japanese/Korean character maps, standard fonts and CMYK colour. They come from your own site, never from a third party. Without the folder, most PDFs still work, but those documents show blank images or missing text.
 
-You can also open `index.html` straight from your disk by double-clicking it. Everything works except the extras in `pdfjs/` (browsers block those for local files), and rendering is a little slower.
+You can also open `index.html` straight from your disk by double-clicking it. Everything works except the extras in `pdfjs/` and OCR (browsers block those for local files), and rendering is a little slower.
 
 ## Credits and licenses
-Built with [pdf-lib](https://github.com/Hopding/pdf-lib) (MIT), [PDF.js](https://github.com/mozilla/pdf.js) by Mozilla (Apache-2.0) [fflate](https://github.com/101arrowz/fflate) (MIT), all embedded in `index.html`, and [Tesseract.js](https://github.com/naptha/tesseract.js) (Apache-2.0, in `ocr/`), plus the preset shape geometry from the ECMA-376 (Office Open XML) standard. The `pdfjs/` folder contains files from the pdfjs-dist 6.3.289 package (OpenJPEG, PDFium, QCMS, Foxit and Liberation fonts and others); each folder includes its license files. Full notices are in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+Built with [pdf-lib](https://github.com/Hopding/pdf-lib) (MIT), [PDF.js](https://github.com/mozilla/pdf.js) by Mozilla (Apache-2.0), [fflate](https://github.com/101arrowz/fflate) (MIT), all embedded in `index.html`, and [Tesseract.js](https://github.com/naptha/tesseract.js) (Apache-2.0, in `ocr/`), plus the preset shape geometry from the ECMA-376 (Office Open XML) standard. The `pdfjs/` folder contains files from the pdfjs-dist 6.3.289 package (OpenJPEG, PDFium, QCMS, Foxit and Liberation fonts and others); each folder includes its license files. Full notices are in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).

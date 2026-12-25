@@ -496,6 +496,7 @@ body.dragging .home-drop { border-color: var(--accent); background: var(--accent
       <div>
         <h1 class="brand-name">PDF<span class="accent-glow">44</span>LL</h1>
         <p class="tagline">// robotic PDF workbench — private, offline, no uploads_</p>
+        <p class="tagline">// Idea sparked by JM Serna</p>
       </div>
     </div>
     <div class="home-actions">
@@ -5550,12 +5551,12 @@ const TOOLS = [
   { id: "insert-blank", grp: "Pages", ico: "📄", name: "INSERT BLANK PAGE", desc: "Add empty pages anywhere" },
   { id: "reverse", grp: "Pages", ico: "🔁", name: "REVERSE ORDER", desc: "Flip the page order" },
   { id: "crop", grp: "Pages", ico: "🔲", name: "CROP PAGES", desc: "Trim margins, with preview" },
-  { id: "images-to-pdf", grp: "Convert", ico: "🖼", name: "IMAGES → PDF", desc: "Turn JPG/PNG photos into a PDF", noDoc: true, isNew: true },
+  { id: "images-to-pdf", grp: "Convert", ico: "🖼", name: "IMAGES → PDF", desc: "Turn JPG/PNG photos into a PDF", noDoc: true },
   { id: "export-img", grp: "Convert", ico: "📸", name: "PDF → IMAGES", desc: "Render pages to PNG or JPEG", ro: true },
   { id: "pdf-to-pptx", grp: "Convert", ico: "📊", name: "PDF → POWERPOINT", desc: "Turn pages into editable slides (.pptx)", ro: true },
   { id: "pptx-to-pdf", grp: "Convert", ico: "🎞", name: "POWERPOINT → PDF", desc: "Convert a .pptx presentation to PDF", noDoc: true },
   { id: "pdf-to-docx", grp: "Convert", ico: "📘", name: "PDF → WORD", desc: "Turn the PDF into an editable Word file (.docx)", ro: true, isNew: true },
-  { id: "docx-to-pdf", grp: "Convert", ico: "📃", name: "WORD → PDF", desc: "Convert a .docx document to PDF", noDoc: true, isNew: true },
+  { id: "docx-to-pdf", grp: "Convert", ico: "📑", name: "WORD → PDF", desc: "Convert a .docx document to PDF", noDoc: true, isNew: true },
   { id: "export-text", grp: "Convert", ico: "📝", name: "EXTRACT TEXT", desc: "Pull out the text, word count", ro: true },
   { id: "ocr", grp: "Convert", ico: "🔍", name: "OCR · READ SCANS", desc: "Make scanned pages searchable", isNew: true },
   { id: "compress", grp: "Convert", ico: "🗜", name: "PDF SLIMMER", desc: "Make the file smaller", isNew: true },
@@ -5563,10 +5564,10 @@ const TOOLS = [
   { id: "page-num", grp: "Edit", ico: "🔢", name: "PAGE NUMBERS", desc: "Number pages, any position" },
   { id: "header-footer", grp: "Edit", ico: "📃", name: "HEADER & FOOTER", desc: "Running text on every page" },
   { id: "add-text", grp: "Edit", ico: "✒", name: "ADD TEXT", desc: "Click on a page to place text" },
-  { id: "add-image", grp: "Edit", ico: "✍", name: "SIGN / ADD IMAGE", desc: "Draw a signature or place an image", isNew: true },
-  { id: "flatten", grp: "Edit", ico: "🧾", name: "FLATTEN FORM", desc: "Make filled-in form fields permanent", isNew: true },
+  { id: "add-image", grp: "Edit", ico: "✍", name: "SIGN / ADD IMAGE", desc: "Draw a signature or place an image" },
+  { id: "flatten", grp: "Edit", ico: "🧾", name: "FLATTEN FORM", desc: "Make filled-in form fields permanent" },
   { id: "metadata", grp: "Info", ico: "ℹ", name: "DOCUMENT INFO", desc: "Edit or strip title, author, etc." },
-  { id: "info-props", grp: "Info", ico: "📊", name: "PROPERTIES", desc: "Version, sizes, fonts, security", ro: true },
+  { id: "info-props", grp: "Info", ico: "📋", name: "PROPERTIES", desc: "Version, sizes, fonts, security", ro: true },
 ];
 
 function renderHomeTools() {
