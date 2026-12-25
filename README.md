@@ -88,6 +88,8 @@ Upload `index.html` **and the `pdfjs` and `ocr` folders** to any static web serv
 - `ocr/` holds the OCR engine (Tesseract.js, WebAssembly) and the English language data. It loads only when you use OCR, and it needs the site to be served over the web (OCR doesn't work from a file on disk).
 - `pdfjs/` holds decoders and data that PDF.js loads only when a document needs them: JPEG 2000 and JBIG2 images (common in scanned documents), Chinese/Japanese/Korean character maps, standard fonts and CMYK colour. They come from your own site, never from a third party. Without the folder, most PDFs still work, but those documents show blank images or missing text.
 
+- Landing pages (`compress-pdf/`, `merge-pdf/`, ...), `sitemap.xml`, `robots.txt` and `og-image.png` are for search engines and link previews. The pages are generated: edit `scripts/build-seo-pages.py` and run `python3 scripts/build-seo-pages.py` to rebuild them. If you host somewhere other than GitHub Pages, change `BASE` at the top of that script first.
+
 You can also open `index.html` straight from your disk by double-clicking it. Everything works except the extras in `pdfjs/` and OCR (browsers block those for local files), and rendering is a little slower.
 
 ## Credits and licenses

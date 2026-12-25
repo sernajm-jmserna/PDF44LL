@@ -1,5 +1,12 @@
 # Changelog
 
+## 4.3
+
+### New
+- **Search visibility (SEO).** A clearer page title and description, a share preview image, structured data, a readable "about" and FAQ section on the home page, `sitemap.xml` and `robots.txt`.
+- **18 landing pages**, one per popular task (for example `compress-pdf/`, `merge-pdf/`, `pdf-to-word/`, `ocr-pdf/`). Each has its own title, steps, honest limits and FAQ, and a button that opens that tool in the app.
+- Links like `?tool=compress` start the matching tool as soon as you open a PDF.
+
 ## 4.2
 
 ### New
