@@ -59,7 +59,8 @@ Page ranges accept `1-3, 5, 8-`, `odd`, `even` or `last`. A blank range means al
 - Signatures are visual (an image on the page), not cryptographic digital signatures.
 - Scanned PDFs have no text layer until you run **OCR**. OCR reads English only, expects upright pages (sideways scans aren't turned automatically) and is less accurate on handwriting, small print and poor scans. The recognized text is invisible and in the standard Latin font, so accents are kept only where that font has them.
 - PDF Slimmer: Medium only touches plain RGB/gray JPEG and Flate images (others are left alone), and Strong removes selectable text, links and form fields. If a setting can't make the file smaller, nothing is changed.
-- Very large or scanned PDFs may be slow on older phones.
+- Everything runs on your own device, so very large PDFs (about 100 MB or more, or 40 MB on phones) can be slow, and running heavy jobs in several tabs at once makes each slower. PDF44LL shows a note when you open a big file, when a job takes long, and when another tab is busy.
+- Undo keeps up to 25 steps, but fewer for big files (it has a memory budget of about 384 MB on computers and 144 MB on phones), so the browser doesn't run out of memory.
 - **PDF → PowerPoint:** each slide is a picture of the page with the text laid on top as editable text boxes, one per line. Images, shapes and tables come across as part of the picture, not as separate objects you can edit. Rotated text, text drawn as outlines and scanned text stay in the picture. Fonts are matched by name, so if a font isn't installed PowerPoint substitutes one and lines can come out slightly wider or narrower.
 - **PowerPoint → PDF:** slides are drawn by PDF44LL itself (PowerPoint isn't needed), as a high-resolution picture per page with invisible text on top for search and selection. Searchable text covers Western European characters only. Animations, transitions, video, 3D effects and WordArt effects aren't reproduced. Images in EMF/WMF/TIFF format (often found in decks pasted from Excel or Visio) can't be drawn by browsers and are left blank. Charts support the common types (bar, column, line, area, pie, doughnut, scatter). Fonts the presentation uses must be installed on your computer to look identical; otherwise a similar font is used. Old binary `.ppt` files aren't supported; save them as `.pptx` first.
 
@@ -79,7 +80,7 @@ Page ranges accept `1-3, 5, 8-`, `odd`, `even` or `last`. A blank range means al
   - Old binary `.doc` files and password-protected documents aren't supported; save them as `.docx` (without a password) first.
 
 ## Privacy
-All processing happens locally in your browser. Your files are never sent anywhere, and there are no analytics or telemetry. The only network requests are for the page itself and, when needed, the decoder files in `pdfjs/` (for some scanned or non-Latin documents) and the OCR engine in `ocr/` (when you use OCR), all from the same site.
+All processing happens locally in your browser. Your files are never sent anywhere, and there are no analytics or telemetry. While a document has unexported changes, PDF44LL keeps a copy in your browser's own storage (IndexedDB) so it can offer to restore it if the tab or browser closes unexpectedly. That copy never leaves your device and is deleted when you export, discard your changes or open a clean document, or after 7 days. The only network requests are for the page itself and, when needed, the decoder files in `pdfjs/` (for some scanned or non-Latin documents) and the OCR engine in `ocr/` (when you use OCR), all from the same site.
 
 ## Run it yourself
 Upload `index.html` **and the `pdfjs` and `ocr` folders** to any static web server (GitHub Pages, Netlify, Cloudflare Pages).

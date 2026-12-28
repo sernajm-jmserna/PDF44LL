@@ -1,5 +1,19 @@
 # Changelog
 
+## 4.4
+
+Reliability for heavy, long sessions, based on a load test (45 minutes of nonstop use, about 1,400 actions, plus 135 MB files, OCR and several tabs at once).
+
+### New
+- **Crash recovery.** While a document has unexported changes, a copy is kept in this browser's own storage (IndexedDB, never sent anywhere). If the tab or browser closes before you export, the home page offers **Restore it** or **Delete it**. The copy is deleted when you export, discard your changes or open a clean document, and after 7 days. A tab that is still open with its work is never offered to another tab.
+- **System notes** on the home page: big files, undo, crash safety, one heavy job at a time, slower devices, and a download link to run PDF44LL offline if the site is unavailable. A matching FAQ entry ("What if my PDF is very large?").
+- **Live notes while working:** after about 8 seconds the progress box says a big job can take a few minutes; it also says when PDF44LL is busy in another tab (which makes both slower).
+- **Big-file note** when you open a PDF over 100 MB (40 MB on phones and low-memory devices).
+
+### Fixed
+- **Big files could make the tab run out of memory.** Every undo step kept a full copy of the file (up to 25 copies), so a 135 MB PDF grew by about 180 MB per edit. Undo now has a memory budget as well (about 384 MB on computers, about 144 MB on phones): big files keep fewer steps, and you're told when that happens. Small files still get 25 steps. In the same test, memory after 8 edits went from 2.7 GB and climbing to 2.1 GB and level.
+- Running out of memory now shows a clear message with what to do, instead of a technical error.
+
 ## 4.3
 
 ### New
