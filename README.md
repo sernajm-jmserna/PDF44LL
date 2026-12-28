@@ -80,18 +80,22 @@ Page ranges accept `1-3, 5, 8-`, `odd`, `even` or `last`. A blank range means al
   - Old binary `.doc` files and password-protected documents aren't supported; save them as `.docx` (without a password) first.
 
 ## Privacy
-All processing happens locally in your browser. Your files are never sent anywhere, and there are no analytics or telemetry. While a document has unexported changes, PDF44LL keeps a copy in your browser's own storage (IndexedDB) so it can offer to restore it if the tab or browser closes unexpectedly. That copy never leaves your device and is deleted when you export, discard your changes or open a clean document, or after 7 days. The only network requests are for the page itself and, when needed, the decoder files in `pdfjs/` (for some scanned or non-Latin documents) and the OCR engine in `ocr/` (when you use OCR), all from the same site.
+All processing happens locally in your browser. Your files are never sent anywhere, and there are no analytics or telemetry. While a document has unexported changes, PDF44LL keeps a copy in your browser's own storage (IndexedDB) so it can offer to restore it if the tab or browser closes unexpectedly. That copy never leaves your device and is deleted when you export, discard your changes or open a clean document, or after 7 days. The only network requests are for the page itself and, when needed, the decoder files in `pdfjs/` (for some scanned or non-Latin documents) and the OCR engine in `ocr/` (when you use OCR), all from the same site. To work offline, the site keeps a copy of those site files in the browser (a service worker, `sw.js`); your PDFs are never part of it.
 
 ## Run it yourself
-Upload `index.html` **and the `pdfjs` and `ocr` folders** to any static web server (GitHub Pages, Netlify, Cloudflare Pages).
+Upload `index.html`, `sw.js` **and the `pdfjs` and `ocr` folders** to any static web server (GitHub Pages, Netlify, Cloudflare Pages).
 
 - `index.html` is the app itself, with pdf-lib and PDF.js built in.
+- `sw.js` keeps an offline copy of the site in the browser. It always asks the network first, so updates arrive at once. It's optional: without it everything works, but not after a reload while offline.
 - `ocr/` holds the OCR engine (Tesseract.js, WebAssembly) and the English language data. It loads only when you use OCR, and it needs the site to be served over the web (OCR doesn't work from a file on disk).
 - `pdfjs/` holds decoders and data that PDF.js loads only when a document needs them: JPEG 2000 and JBIG2 images (common in scanned documents), Chinese/Japanese/Korean character maps, standard fonts and CMYK colour. They come from your own site, never from a third party. Without the folder, most PDFs still work, but those documents show blank images or missing text.
 
 - Landing pages (`compress-pdf/`, `merge-pdf/`, ...), `sitemap.xml`, `robots.txt` and `og-image.png` are for search engines and link previews. The pages are generated: edit `scripts/build-seo-pages.py` and run `python3 scripts/build-seo-pages.py` to rebuild them. If you host somewhere other than GitHub Pages, change `BASE` at the top of that script first.
 
 You can also open `index.html` straight from your disk by double-clicking it. Everything works except the extras in `pdfjs/` and OCR (browsers block those for local files), and rendering is a little slower.
+
+## Testing
+Before each release, PDF44LL is checked against the [break-it checklist](docs/BREAK-IT-CHECKLIST.md): back button, offline, slow network, double taps, empty and huge inputs, emoji and Arabic, time zones, foldables, two tabs and more.
 
 ## Credits and licenses
 Built with [pdf-lib](https://github.com/Hopding/pdf-lib) (MIT), [PDF.js](https://github.com/mozilla/pdf.js) by Mozilla (Apache-2.0), [fflate](https://github.com/101arrowz/fflate) (MIT), all embedded in `index.html`, and [Tesseract.js](https://github.com/naptha/tesseract.js) (Apache-2.0, in `ocr/`), plus the preset shape geometry from the ECMA-376 (Office Open XML) standard. The `pdfjs/` folder contains files from the pdfjs-dist 6.3.289 package (OpenJPEG, PDFium, QCMS, Foxit and Liberation fonts and others); each folder includes its license files. Full notices are in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).

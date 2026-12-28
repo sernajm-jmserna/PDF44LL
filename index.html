@@ -3,6 +3,9 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
+<script>document.documentElement.classList.add("booting");
+// a file dropped before the app has loaded would make the browser open it in place of the site
+for (const t of ["dragover", "drop"]) addEventListener(t, e => { if (document.documentElement.classList.contains("booting")) e.preventDefault(); });</script>
 <meta name="description" content="Free PDF tools that never upload your files: compress, merge, split, OCR, convert PDF to Word or JPG, sign, watermark and more. No sign-up.">
 <meta name="keywords" content="free PDF tools, compress PDF, merge PDF, split PDF, OCR PDF, PDF to Word, Word to PDF, PDF to JPG, JPG to PDF, sign PDF, offline PDF editor, private PDF tools">
 <link rel="canonical" href="https://sernajm-jmserna.github.io/PDF44LL/">
@@ -442,6 +445,13 @@ body.dragging .home-drop { border-color: var(--accent); background: var(--accent
 .file-list .frow.bad { color: var(--danger); }
 
 /* responsive */
+/* still downloading the app (slow connection): the buttons don't work yet, so say so */
+html.booting #btn-open, html.booting #btn-open2 { opacity: .55; pointer-events: none; }
+html.booting #btn-open::after { content: " · LOADING…"; }
+@media (max-width: 400px) {
+  .search-wrap, .search-wrap input { min-width: 0; }
+  .seg { display: flex; flex-wrap: wrap; }
+}
 @media (max-width: 760px) {
   .sidebar { width: 54px; padding: 8px 4px; }
   .side-btn { justify-content: center; padding: 9px 0; border-left: none; }
@@ -570,7 +580,7 @@ body.dragging .home-drop { border-color: var(--accent); background: var(--accent
     <details><summary>Are these PDF tools really free?</summary><p>Yes. PDF44LL is free to use, with no account, no watermark added to your files and no page limit set by us.</p></details><details><summary>Are my files uploaded to a server?</summary><p>No. Everything runs in your browser on your own device. Your PDFs, images and documents are never sent anywhere, and there is no tracking.</p></details><details><summary>Can I use it on my phone?</summary><p>Yes. It works in Chrome, Edge, Firefox and Safari on desktop and mobile. Very large or scanned PDFs can be slow on older phones.</p></details><details><summary>Can it make a scanned PDF searchable?</summary><p>Yes. The OCR tool reads English text in scanned pages and adds an invisible text layer, so you can search, select and copy the text.</p></details><details><summary>How do I make a PDF smaller?</summary><p>Open PDF Slimmer and pick Light (lossless), Medium (smaller images) or Strong (smallest file). You see the new size before you apply it.</p></details><details><summary>Can it convert PDF to Word or PowerPoint?</summary><p>Yes. PDF to Word makes an editable .docx and PDF to PowerPoint makes an editable .pptx. Word and PowerPoint files can also be converted to PDF.</p></details><details><summary>What if my PDF is very large?</summary><p>It still works, because nothing is uploaded, but your own device does the work, so very large files (about 100 MB or more, or 40 MB on phones) can be slow. Work on one big file at a time and export often. For big files PDF44LL keeps fewer undo steps to save memory, and if the browser closes before you export it offers to restore your unsaved work next time.</p></details>
   </section>
   <footer class="home-footer">
-    PDF44LL v4.6 · system.core: pdf-lib + pdf.js · status: <span class="status-online">● ONLINE</span> · fully local<br>
+    PDF44LL v4.7 · system.core: pdf-lib + pdf.js · status: <span class="status-online">● ONLINE</span> · fully local<br>
     Press <kbd>?</kbd> in the editor for keyboard shortcuts<br>
     <button class="btn ghost" id="tip-btn" type="button">☕ Buy me a coffee</button>
   </footer>
@@ -7053,13 +7063,14 @@ function compressPanel() {
 /* ---------- OCR (recognize text in scanned pages) ---------- */
 // Tesseract.js runs on this device. Its files live in the ocr/ folder next to index.html and load only when OCR is used.
 let tesseractLoad = null;
+const OCR_OFFLINE = "You're offline. Reading scans needs its text-recognition files (about 7 MB), which download the first time you use OCR and are then kept for offline use. Connect to the internet and try again; your document stays open.";
 function loadTesseract() {
   if (window.Tesseract) return Promise.resolve(window.Tesseract);
   if (!tesseractLoad) tesseractLoad = new Promise((res, rej) => {
     const s = document.createElement("script");
     s.src = new URL("ocr/tesseract.min.js", location.href).href;
     s.onload = () => res(window.Tesseract);
-    s.onerror = () => { tesseractLoad = null; rej(new UserError("The OCR files weren't found. Upload the ocr folder next to index.html. (Opening index.html straight from disk can't run OCR either.)")); };
+    s.onerror = () => { tesseractLoad = null; rej(new UserError(!navigator.onLine ? OCR_OFFLINE : "The OCR files weren't found. Upload the ocr folder next to index.html. (Opening index.html straight from disk can't run OCR either.)")); };
     document.head.append(s);
   });
   return tesseractLoad;
@@ -7079,6 +7090,7 @@ async function createOcrWorker(onProgress) {
     return worker;
   } catch (e) {
     console.error(e);
+    if (!navigator.onLine) throw new UserError(OCR_OFFLINE);
     throw new UserError("The OCR engine couldn't start. Make sure the ocr folder is uploaded next to index.html and that you opened the site over the web, not from a file.");
   }
 }
@@ -7189,12 +7201,14 @@ function confirmDiscard() {
   return modal({ title: "Unsaved changes", body: `"${S.name}" has changes that haven't been exported. Continue and lose them?`, ok: "Discard changes", cancel: "Keep editing", danger: true });
 }
 function showWorkspace() {
+  backNav.arm();
   $("#home").classList.add("hidden");
   $("#workspace").classList.remove("hidden");
   renderMain();
   renderSidebar();
 }
 function showHome() {
+  backNav.leave();
   closePanel(true);
   $("#workspace").classList.add("hidden");
   $("#home").classList.remove("hidden");
@@ -7239,6 +7253,9 @@ async function openFiles(fileList) {
 
 async function saveDoc() {
   if (!S.viewDoc || S.readOnly) return;
+  // pressed twice: one file, not "name (1).pdf" as well
+  if (S.lastSave && S.lastSave.bytes === S.bytes && Date.now() - S.lastSave.at < 4000) { toast("Already downloaded. Check your Downloads folder.", "ok"); return; }
+  S.lastSave = { bytes: S.bytes, at: Date.now() };
   await task("Preparing download…", async () => {
     downloadPdf(S.bytes, S.name || "document.pdf"); // S.bytes is always the saved form of S.libDoc
     S.cleanBytes = S.bytes;
@@ -7451,9 +7468,30 @@ window.addEventListener("resize", () => {
     if (S.viewDoc && S.mode === "viewer" && !$("#workspace").classList.contains("hidden") && S.fitMode !== "custom") setZoom(S.fitMode); }, 200);
 });
 document.addEventListener("mouseup", () => document.querySelectorAll(".textLayer.selecting").forEach(d => d.classList.remove("selecting")));
-window.addEventListener("beforeunload", e => { if (isDirty()) { e.preventDefault(); e.returnValue = ""; } });
+window.addEventListener("beforeunload", e => { if (isDirty() || S.busy) { e.preventDefault(); e.returnValue = ""; } });
+// The Back button (and a phone's back gesture) works inside the app: it closes the open tool, then goes back to
+// the home page (asking first if there are unsaved changes), and never leaves the site while a job is running.
+// One extra history entry stands for "in the app"; Back uses it up, and it is put back when we stay.
+const backNav = (() => {
+  let armed = false;
+  const arm = () => { if (!armed) { history.pushState({ pdf44ll: 1 }, ""); armed = true; } };
+  addEventListener("popstate", async () => {
+    if (!armed) return;
+    armed = false;
+    if ($("#workspace").classList.contains("hidden")) return;
+    if (S.busy) { arm(); toast("Still working, please wait. Press Back again when it's done."); return; }
+    if (!$("#modal").classList.contains("hidden")) { arm(); ($("#modal-cancel").classList.contains("hidden") ? $("#modal-ok") : $("#modal-cancel")).click(); return; }
+    if (!$("#panel-area").classList.contains("hidden") || S.panel) { closePanel(); arm(); return; }
+    if (isDirty()) { arm(); if (!await confirmDiscard()) return; S.noRecover = true; recovery.clear(); }
+    showHome();
+  });
+  return { arm, leave() { if (armed) { armed = false; history.back(); } } };
+})();
 
 /* ================= INIT ================= */
+document.documentElement.classList.remove("booting");
+// keep an offline copy of the app (sw.js); not from disk, and never fatal (private modes can refuse it)
+if ("serviceWorker" in navigator && /^https?:$/.test(location.protocol)) navigator.serviceWorker.register("sw.js").catch(() => {});
 renderHomeTools();
 updateChrome();
 recovery.offer(); // unsaved work from a tab that crashed or closed before export

@@ -1,5 +1,21 @@
 # Changelog
 
+## 4.7
+
+Tested against a "19 ways to break an app" checklist ([docs/BREAK-IT-CHECKLIST.md](docs/BREAK-IT-CHECKLIST.md)).
+
+### Fixed
+- **Back button and phone back gesture:**
+  - Back now closes the open dialog, then the tool, then returns to the home page, asking first if there are unsaved changes. Before, it left the site.
+  - During a running job (OCR, conversion), Back stays on the page and says "Still working", and closing the tab asks first.
+- **Works offline after reload:** the site keeps an offline copy of itself (`sw.js`, network first, so updates still arrive at once). It now reopens without a connection, and on a weak signal repeat visits open from the saved copy after 4 s at most. Your PDFs are never stored in it.
+- **OCR while offline:** now says you're offline and that it needs a one-time 7 MB download, instead of telling you to "upload the ocr folder".
+- **Pressing Save twice:** gives one file, not a second `name (1).pdf`.
+- **Slow first load:**
+  - The Open button shows "LOADING…" until it works, instead of doing nothing when tapped.
+  - A file dropped before the app has loaded is no longer opened by the browser in place of the site.
+- **Very narrow screens (foldable cover screens, 280 px):** the viewer's search bar and the watermark angle buttons no longer push the page sideways.
+
 ## 4.6
 
 ### New
