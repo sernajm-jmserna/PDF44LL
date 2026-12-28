@@ -1,5 +1,14 @@
 # Changelog
 
+## 4.6
+
+### New
+- **PDF → PowerPoint: real shapes and tables (still beta).**
+  - Boxes, lines (solid or dashed) and circles with a plain colour (transparency included) become PowerPoint shapes at the same spot, size, colour and line width, instead of part of the background picture.
+  - Tables drawn with a ruled grid become **PowerPoint tables**: the text goes into its cells (with its font, size, colour and alignment), merged cells are kept (a missing rule between cells merges them), and so are border widths and colours and cell shading.
+  - Shapes and photos are stacked in the same order as on the page.
+  - Kept in the background picture, so the slide still looks right: gradients, curves, shapes with holes, drawings made of many tiny pieces, and anything that a picture or gradient is drawn on top of.
+
 ## 4.5
 
 ### New

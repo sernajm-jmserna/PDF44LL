@@ -570,7 +570,7 @@ body.dragging .home-drop { border-color: var(--accent); background: var(--accent
     <details><summary>Are these PDF tools really free?</summary><p>Yes. PDF44LL is free to use, with no account, no watermark added to your files and no page limit set by us.</p></details><details><summary>Are my files uploaded to a server?</summary><p>No. Everything runs in your browser on your own device. Your PDFs, images and documents are never sent anywhere, and there is no tracking.</p></details><details><summary>Can I use it on my phone?</summary><p>Yes. It works in Chrome, Edge, Firefox and Safari on desktop and mobile. Very large or scanned PDFs can be slow on older phones.</p></details><details><summary>Can it make a scanned PDF searchable?</summary><p>Yes. The OCR tool reads English text in scanned pages and adds an invisible text layer, so you can search, select and copy the text.</p></details><details><summary>How do I make a PDF smaller?</summary><p>Open PDF Slimmer and pick Light (lossless), Medium (smaller images) or Strong (smallest file). You see the new size before you apply it.</p></details><details><summary>Can it convert PDF to Word or PowerPoint?</summary><p>Yes. PDF to Word makes an editable .docx and PDF to PowerPoint makes an editable .pptx. Word and PowerPoint files can also be converted to PDF.</p></details><details><summary>What if my PDF is very large?</summary><p>It still works, because nothing is uploaded, but your own device does the work, so very large files (about 100 MB or more, or 40 MB on phones) can be slow. Work on one big file at a time and export often. For big files PDF44LL keeps fewer undo steps to save memory, and if the browser closes before you export it offers to restore your unsaved work next time.</p></details>
   </section>
   <footer class="home-footer">
-    PDF44LL v4.5 · system.core: pdf-lib + pdf.js · status: <span class="status-online">● ONLINE</span> · fully local<br>
+    PDF44LL v4.6 · system.core: pdf-lib + pdf.js · status: <span class="status-online">● ONLINE</span> · fully local<br>
     Press <kbd>?</kbd> in the editor for keyboard shortcuts<br>
     <button class="btn ghost" id="tip-btn" type="button">☕ Buy me a coffee</button>
   </footer>
@@ -2437,8 +2437,11 @@ const PptxWriter = (() => {
   }
   // t: { x, y, w, h, wrap, runs } (one line) or { x, y, w, h, wrap, paras: [{ algn, marL, indent, lnPts, lines: [[runs]] }] }
   function textBox(id, t, linkRel) {
-    const paras = t.paras || [{ lines: [t.runs] }];
-    const ps = paras.map(p => {
+    const ps = parasXml(t.paras || [{ lines: [t.runs] }], linkRel);
+    return `<p:sp><p:nvSpPr><p:cNvPr id="${id}" name="Text ${id}"/><p:cNvSpPr txBox="1"/><p:nvPr/></p:nvSpPr><p:spPr><a:xfrm><a:off x="${E(t.x)}" y="${E(t.y)}"/><a:ext cx="${Math.max(1, E(t.w))}" cy="${Math.max(1, E(t.h))}"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom><a:noFill/></p:spPr><p:txBody><a:bodyPr wrap="${t.wrap ? "square" : "none"}" lIns="0" tIns="0" rIns="0" bIns="0" rtlCol="0" anchor="t"><a:noAutofit/></a:bodyPr><a:lstStyle/>${ps}</p:txBody></p:sp>`;
+  }
+  function parasXml(paras, linkRel) {
+    return paras.map(p => {
       const ln = p.lnPts ? `<a:spcPts val="${Math.max(0, Math.min(158400, Math.round(p.lnPts * 100)))}"/>` : '<a:spcPct val="100000"/>';
       const attrs = (p.marL ? ` marL="${Math.max(0, E(p.marL))}"` : "") + (p.indent ? ` indent="${E(p.indent)}"` : "") + (p.algn && p.algn !== "l" ? ` algn="${p.algn}"` : "");
       const body = p.lines.map((runs, j) => {
@@ -2448,7 +2451,28 @@ const PptxWriter = (() => {
       }).join("");
       return `<a:p><a:pPr${attrs}><a:lnSpc>${ln}</a:lnSpc><a:spcBef><a:spcPts val="0"/></a:spcBef><a:spcAft><a:spcPts val="0"/></a:spcAft><a:buNone/></a:pPr>${body}</a:p>`;
     }).join("");
-    return `<p:sp><p:nvSpPr><p:cNvPr id="${id}" name="Text ${id}"/><p:cNvSpPr txBox="1"/><p:nvPr/></p:nvSpPr><p:spPr><a:xfrm><a:off x="${E(t.x)}" y="${E(t.y)}"/><a:ext cx="${Math.max(1, E(t.w))}" cy="${Math.max(1, E(t.h))}"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom><a:noFill/></p:spPr><p:txBody><a:bodyPr wrap="${t.wrap ? "square" : "none"}" lIns="0" tIns="0" rIns="0" bIns="0" rtlCol="0" anchor="t"><a:noAutofit/></a:bodyPr><a:lstStyle/>${ps}</p:txBody></p:sp>`;
+  }
+  const clr = (c, a = 1) => `<a:srgbClr val="${c || "000000"}"${a < 1 ? `><a:alpha val="${Math.round(Math.max(0, a) * 100000)}"/></a:srgbClr>` : "/>"}`;
+  const lnXml = (l, tag = "a:ln") => l ? `<${tag} w="${Math.max(0, E(l.w))}"><a:solidFill>${clr(l.c, l.a)}</a:solidFill>${l.dash ? `<a:prstDash val="${l.dash}"/>` : ""}</${tag}>` : `<${tag} w="0"><a:noFill/></${tag}>`;
+  // sh: { kind: rect | ellipse, x, y, w, h, fill, line } or { kind: line, x1, y1, x2, y2, line }; in points
+  function shapeXml(id, sh) {
+    if (sh.kind === "line") {
+      const flip = (sh.x2 - sh.x1) * (sh.y2 - sh.y1) < 0;
+      return `<p:cxnSp><p:nvCxnSpPr><p:cNvPr id="${id}" name="Line ${id}"/><p:cNvCxnSpPr/><p:nvPr/></p:nvCxnSpPr><p:spPr><a:xfrm${flip ? ' flipV="1"' : ""}><a:off x="${E(Math.min(sh.x1, sh.x2))}" y="${E(Math.min(sh.y1, sh.y2))}"/><a:ext cx="${E(Math.abs(sh.x2 - sh.x1))}" cy="${E(Math.abs(sh.y2 - sh.y1))}"/></a:xfrm><a:prstGeom prst="line"><a:avLst/></a:prstGeom>${lnXml(sh.line)}</p:spPr></p:cxnSp>`;
+    }
+    const geo = sh.kind === "ellipse" ? "ellipse" : "rect";
+    return `<p:sp><p:nvSpPr><p:cNvPr id="${id}" name="${geo === "ellipse" ? "Oval" : "Rectangle"} ${id}"/><p:cNvSpPr/><p:nvPr/></p:nvSpPr><p:spPr><a:xfrm><a:off x="${E(sh.x)}" y="${E(sh.y)}"/><a:ext cx="${Math.max(0, E(sh.w))}" cy="${Math.max(0, E(sh.h))}"/></a:xfrm><a:prstGeom prst="${geo}"><a:avLst/></a:prstGeom>${sh.fill ? `<a:solidFill>${clr(sh.fill.c, sh.fill.a)}</a:solidFill>` : "<a:noFill/>"}${lnXml(sh.line)}</p:spPr></p:sp>`;
+  }
+  // t: { x, y, cols: [w], rows: [h], emptySize, cells: [[{ rowSpan, gridSpan, hMerge, vMerge, paras, fill, ln: {L, R, T, B}, mar: {l, r, t, b}, anchor }]] }
+  function tableXml(id, t, linkRel) {
+    const W = t.cols.reduce((a, b) => a + b, 0), H = t.rows.reduce((a, b) => a + b, 0);
+    const empty = `<a:p><a:pPr><a:lnSpc><a:spcPct val="100000"/></a:lnSpc></a:pPr><a:endParaRPr lang="en-US" sz="${Math.max(100, Math.round((t.emptySize || 8) * 100))}" dirty="0"/></a:p>`;
+    const rows = t.cells.map((row, i) => `<a:tr h="${Math.max(1, E(t.rows[i]))}">${row.map(c => {
+      const m = c.mar || {};
+      const ln = ["L", "R", "T", "B"].map(e => lnXml(c.ln && c.ln[e], `a:ln${e}`)).join("");
+      return `<a:tc${c.gridSpan > 1 ? ` gridSpan="${c.gridSpan}"` : ""}${c.rowSpan > 1 ? ` rowSpan="${c.rowSpan}"` : ""}${c.hMerge ? ' hMerge="1"' : ""}${c.vMerge ? ' vMerge="1"' : ""}><a:txBody><a:bodyPr/><a:lstStyle/>${c.paras && c.paras.length ? parasXml(c.paras, linkRel) : empty}</a:txBody><a:tcPr marL="${Math.max(0, E(m.l || 0))}" marR="${Math.max(0, E(m.r || 0))}" marT="${Math.max(0, E(m.t || 0))}" marB="${Math.max(0, E(m.b || 0))}" anchor="${c.anchor || "t"}">${ln}${c.fill ? `<a:solidFill>${clr(c.fill.c, c.fill.a)}</a:solidFill>` : "<a:noFill/>"}</a:tcPr></a:tc>`;
+    }).join("")}</a:tr>`).join("");
+    return `<p:graphicFrame><p:nvGraphicFramePr><p:cNvPr id="${id}" name="Table ${id}"/><p:cNvGraphicFramePr><a:graphicFrameLocks noGrp="1"/></p:cNvGraphicFramePr><p:nvPr/></p:nvGraphicFramePr><p:xfrm><a:off x="${E(t.x)}" y="${E(t.y)}"/><a:ext cx="${E(W)}" cy="${E(H)}"/></p:xfrm><a:graphic><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/table"><a:tbl><a:tblPr><a:tableStyleId>{2D5ABB26-0587-4C30-8999-92F81FD0307C}</a:tableStyleId></a:tblPr><a:tblGrid>${t.cols.map(w => `<a:gridCol w="${Math.max(1, E(w))}"/>`).join("")}</a:tblGrid>${rows}</a:tbl></a:graphicData></a:graphic></p:graphicFrame>`;
   }
   const picXml = (id, name, rel, x, y, w, h) => `<p:pic><p:nvPicPr><p:cNvPr id="${id}" name="${esc(name)}"/><p:cNvPicPr><a:picLocks noChangeAspect="1"/></p:cNvPicPr><p:nvPr/></p:nvPicPr><p:blipFill><a:blip r:embed="${rel}"/><a:stretch><a:fillRect/></a:stretch></p:blipFill><p:spPr><a:xfrm><a:off x="${E(x)}" y="${E(y)}"/><a:ext cx="${Math.max(1, E(w))}" cy="${Math.max(1, E(h))}"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></p:spPr></p:pic>`;
 
@@ -2484,8 +2508,6 @@ const PptxWriter = (() => {
         if (s.image.background) bg = `<p:bg><p:bgPr><a:blipFill dpi="0" rotWithShape="1"><a:blip r:embed="${rel}"/><a:srcRect/><a:stretch><a:fillRect/></a:stretch></a:blipFill><a:effectLst/></p:bgPr></p:bg>`;
         else pic = picXml(id++, s.image.name || `Page ${n}`, rel, s.image.x * k, s.image.y * k, s.image.w * k, s.image.h * k);
       }
-      // separate pictures (photos, logos, charts), in page order
-      for (const [j, im] of (s.pictures || []).entries()) pic += picXml(id++, im.name || `Picture ${j + 1}`, addMedia(im.bytes, im.ext), im.x * k, im.y * k, im.w * k, im.h * k);
       const links = new Map();
       const linkRel = url => {
         if (!links.has(url)) {
@@ -2495,10 +2517,24 @@ const PptxWriter = (() => {
         return links.get(url);
       };
       const sc = r => ({ ...r, size: r.size * k });
+      const scParas = ps => ps && ps.map(p => ({ ...p, marL: (p.marL || 0) * k, indent: (p.indent || 0) * k, lnPts: p.lnPts && p.lnPts * k, lines: p.lines.map(l => l.map(sc)) }));
+      const scLine = l => l && { ...l, w: l.w * k };
+      // shapes and separate pictures (photos, logos, charts) in the page's drawing order
+      const layer = [
+        ...(s.shapes || []).map(sh => ({ z: sh.z, xml: () => shapeXml(id++, sh.kind === "line"
+          ? { ...sh, x1: sh.x1 * k, y1: sh.y1 * k, x2: sh.x2 * k, y2: sh.y2 * k, line: scLine(sh.line) }
+          : { ...sh, x: sh.x * k, y: sh.y * k, w: sh.w * k, h: sh.h * k, line: scLine(sh.line) }) })),
+        ...(s.pictures || []).map((im, j) => ({ z: im.z ?? Infinity, xml: () => picXml(id++, im.name || `Picture ${j + 1}`, addMedia(im.bytes, im.ext), im.x * k, im.y * k, im.w * k, im.h * k) })),
+      ].map((e, j) => ({ ...e, j })).sort((a, b) => a.z - b.z || a.j - b.j);
+      for (const e of layer) pic += e.xml();
+      for (const t of s.tables || []) pic += tableXml(id++, {
+        ...t, x: t.x * k, y: t.y * k, cols: t.cols.map(w => w * k), rows: t.rows.map(h => h * k), emptySize: (t.emptySize || 8) * k,
+        cells: t.cells.map(row => row.map(c => ({ ...c, paras: scParas(c.paras), ln: c.ln && Object.fromEntries(Object.entries(c.ln).map(([e, l]) => [e, scLine(l)])), mar: c.mar && Object.fromEntries(Object.entries(c.mar).map(([e, v]) => [e, v * k])) }))),
+      }, linkRel);
       const texts = (s.texts || []).map(t => textBox(id++, {
         x: t.x * k, y: t.y * k, w: t.w * k, h: t.h * k, wrap: t.wrap,
         runs: t.runs && t.runs.map(sc),
-        paras: t.paras && t.paras.map(p => ({ ...p, marL: (p.marL || 0) * k, indent: (p.indent || 0) * k, lnPts: p.lnPts && p.lnPts * k, lines: p.lines.map(l => l.map(sc)) })),
+        paras: scParas(t.paras),
       }, linkRel)).join("");
       put(`ppt/slides/slide${n}.xml`, `${HEAD}<p:sld ${NS}><p:cSld>${bg}<p:spTree>${GRP}${pic}${texts}</p:spTree></p:cSld><p:clrMapOvr><a:masterClrMapping/></p:clrMapOvr></p:sld>`);
       put(`ppt/slides/_rels/slide${n}.xml.rels`, `${HEAD}<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">${rels.join("")}</Relationships>`);
@@ -7603,6 +7639,348 @@ function groupTextLines(items) {
 const PPT_ASCENT = 0.95; // PowerPoint puts the first baseline about this many font sizes below the box top
 const PPT_EXACT_ASCENT = 0.8; // with exact line spacing, the first baseline sits this many line pitches below the top
 
+// Vector shapes of a page, from its drawing instructions: filled or outlined rectangles, straight lines
+// and ellipses with a plain colour become PowerPoint shapes. Anything else (curves, gradients, masks)
+// stays in the page picture. Positions in points from the top left; z: drawing order.
+async function pdfVectorShapes(page, vp1) {
+  const O = window.pdfjsLib.OPS, U = window.pdfjsLib.Util;
+  let ol;
+  // a separate intent, so the path data hasn't been turned into canvas paths by an earlier render
+  try { ol = await page.getOperatorList({ intent: "print" }); } catch { return { shapes: [], images: [] }; }
+  const base = vp1.transform, W = vp1.width, H = vp1.height;
+  const apply = (q, m) => [m[0] * q[0] + m[2] * q[1] + m[4], m[1] * q[0] + m[3] * q[1] + m[5]];
+  const paints = { [O.fill]: "f", [O.eoFill]: "f", [O.stroke]: "s", [O.closeStroke]: "s", [O.fillStroke]: "fs", [O.eoFillStroke]: "fs", [O.closeFillStroke]: "fs", [O.closeEOFillStroke]: "fs" };
+  const imageOps = new Set([O.paintImageXObject, O.paintInlineImageXObject, O.paintImageMaskXObject, O.paintImageXObjectRepeat].filter(v => v !== undefined));
+  let gs = { ctm: [1, 0, 0, 1, 0, 0], fill: "#000000", stroke: "#000000", fa: 1, sa: 1, lw: 1, dash: null, clip: null, bad: false };
+  const stack = [], shapes = [], images = [], seen = new Set(), covers = [];
+  let pendingClip = false, annot = 0;
+  const box = (m, x0, y0, x1, y1) => {
+    const ps = [[x0, y0], [x1, y0], [x0, y1], [x1, y1]].map(q => apply(q, m));
+    return { x0: Math.min(...ps.map(q => q[0])), y0: Math.min(...ps.map(q => q[1])), x1: Math.max(...ps.map(q => q[0])), y1: Math.max(...ps.map(q => q[1])) };
+  };
+  const meet = (a, b) => !a ? b : !b ? a : { x0: Math.max(a.x0, b.x0), y0: Math.max(a.y0, b.y0), x1: Math.min(a.x1, b.x1), y1: Math.min(a.y1, b.y1) };
+  const add = sh => {
+    const key = JSON.stringify(sh, (k, v) => typeof v === "number" ? Math.round(v * 4) / 4 : k === "z" ? undefined : v);
+    if (seen.has(key)) return; // drawn twice (common in exported files): one shape
+    seen.add(key); shapes.push(sh);
+  };
+  for (let k = 0; k < ol.fnArray.length; k++) {
+    const fn = ol.fnArray[k], a = ol.argsArray[k];
+    switch (fn) {
+      case O.save: stack.push({ ...gs }); break;
+      case O.restore: if (stack.length) gs = stack.pop(); break;
+      case O.transform: gs.ctm = U.transform(gs.ctm, a); break;
+      case O.paintFormXObjectBegin: stack.push({ ...gs }); if (a && a[0]) gs.ctm = U.transform(gs.ctm, a[0]); break;
+      case O.paintFormXObjectEnd: if (stack.length) gs = stack.pop(); break;
+      case O.beginGroup: { stack.push({ ...gs }); const g0 = a && a[0]; if (g0 && g0.matrix) gs.ctm = U.transform(gs.ctm, g0.matrix); if (g0 && g0.smask) gs.bad = true; break; }
+      case O.endGroup: if (stack.length) gs = stack.pop(); break;
+      case O.beginAnnotation: annot++; break;
+      case O.endAnnotation: annot--; break;
+      case O.setLineWidth: gs.lw = a[0]; break;
+      case O.setDash: gs.dash = a && a[0] && a[0].length ? [...a[0]] : null; break;
+      case O.setFillRGBColor: gs.fill = typeof a[0] === "string" ? a[0] : null; break;
+      case O.setStrokeRGBColor: gs.stroke = typeof a[0] === "string" ? a[0] : null; break;
+      case O.setFillColorN: case O.setFillColor: case O.setFillGray: case O.setFillCMYKColor: gs.fill = null; break;
+      case O.setStrokeColorN: case O.setStrokeColor: gs.stroke = null; break;
+      case O.setGState: {
+        const list = Array.isArray(a && a[0]) ? a[0] : Object.entries((a && a[0]) || {});
+        for (const [key, v] of list) {
+          if (key === "ca") gs.fa = v; else if (key === "CA") gs.sa = v;
+          else if (key === "SMask" && v) gs.bad = true;
+          else if (key === "BM" && v && !/normal|source-over/i.test(String(v))) gs.bad = true;
+        }
+        break;
+      }
+      case O.clip: case O.eoClip: pendingClip = true; break;
+      case O.constructPath: {
+        const op = a[0], data = a[1] && a[1][0], mm = a[2];
+        const m = U.transform(base, gs.ctm);
+        if (op === O.endPath) { if (pendingClip && mm) gs.clip = meet(gs.clip, box(m, mm[0], mm[1], mm[2], mm[3])); pendingClip = false; break; }
+        if (pendingClip && mm) gs.clip = meet(gs.clip, box(m, mm[0], mm[1], mm[2], mm[3]));
+        pendingClip = false;
+        const kind = paints[op];
+        if (!kind || annot > 0 || gs.bad || !data || typeof data.length !== "number" || data instanceof Path2D) { if (kind && mm) covers.push({ ...box(m, mm[0], mm[1], mm[2], mm[3]), z: k }); break; }
+        // subpaths in points
+        const subs = [];
+        let cur = null;
+        for (let i = 0; i < data.length;) {
+          const c = data[i++];
+          if (c === 0) { cur = { pts: [apply([data[i++], data[i++]], m)], curves: 0, closed: false }; subs.push(cur); }
+          else if (c === 1) { if (cur) cur.pts.push(apply([data[i++], data[i++]], m)); else i += 2; }
+          else if (c === 2) { if (cur) { cur.curves++; cur.ctrl = (cur.ctrl || []).concat([apply([data[i], data[i + 1]], m), apply([data[i + 2], data[i + 3]], m)]); cur.pts.push(apply([data[i + 4], data[i + 5]], m)); } i += 6; }
+          else if (c === 3) { if (cur) { cur.curves++; cur.pts.push(apply([data[i + 2], data[i + 3]], m)); } i += 4; }
+          else if (c === 4) { if (cur) cur.closed = true; }
+          else break;
+        }
+        const det = Math.sqrt(Math.abs(m[0] * m[3] - m[1] * m[2]));
+        const fill = kind !== "s" && gs.fill ? { c: gs.fill.slice(1).toUpperCase(), a: gs.fa } : null;
+        const line = kind !== "f" && gs.stroke ? { c: gs.stroke.slice(1).toUpperCase(), a: gs.sa, w: Math.max(0.25, gs.lw * det), dash: gs.dash ? (gs.dash[0] * det <= 1.5 * Math.max(0.25, gs.lw * det) ? "sysDot" : "dash") : null } : null;
+        const cover = () => { if (mm) covers.push({ ...box(m, mm[0], mm[1], mm[2], mm[3]), z: k }); };
+        if ((kind !== "s" && !fill) || (kind !== "f" && !line)) { cover(); break; } // a pattern or shading: stays in the picture
+        const clip = gs.clip;
+        const rects = [], lines = [], ellipses = [];
+        let ok = true;
+        for (const sp of subs) {
+          let pts = sp.pts;
+          if (pts.length > 1 && Math.hypot(pts[0][0] - pts[pts.length - 1][0], pts[0][1] - pts[pts.length - 1][1]) < 0.05) { pts = pts.slice(0, -1); sp.closed = true; }
+          if (sp.curves) {
+            // an ellipse: four curves through the middles of its box's sides
+            if (sp.curves !== 4 || pts.length !== 4) { ok = false; break; }
+            const xs = pts.map(q => q[0]), ys = pts.map(q => q[1]);
+            const x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys), cxm = (x0 + x1) / 2, cym = (y0 + y1) / 2;
+            const tol = 0.02 * Math.max(x1 - x0, y1 - y0) + 0.2;
+            const onMid = pts.every(q => (Math.abs(q[0] - cxm) < tol && (Math.abs(q[1] - y0) < tol || Math.abs(q[1] - y1) < tol)) || (Math.abs(q[1] - cym) < tol && (Math.abs(q[0] - x0) < tol || Math.abs(q[0] - x1) < tol)));
+            const inBox = (sp.ctrl || []).every(q => q[0] > x0 - tol && q[0] < x1 + tol && q[1] > y0 - tol && q[1] < y1 + tol);
+            if (!onMid || !inBox || x1 - x0 < 1 || y1 - y0 < 1) { ok = false; break; }
+            ellipses.push({ x0, y0, x1, y1 });
+            continue;
+          }
+          const axis = (p1, p2) => Math.abs(p1[0] - p2[0]) < 0.3 || Math.abs(p1[1] - p2[1]) < 0.3;
+          if (sp.closed && pts.length === 4 && pts.every((q, i) => axis(q, pts[(i + 1) % 4]))) {
+            const xs = pts.map(q => q[0]), ys = pts.map(q => q[1]);
+            rects.push({ x0: Math.min(...xs), y0: Math.min(...ys), x1: Math.max(...xs), y1: Math.max(...ys) });
+          } else if (kind === "s" && !sp.closed && pts.length >= 2 && pts.length <= 40) {
+            for (let i = 1; i < pts.length; i++) lines.push([pts[i - 1], pts[i]]);
+          } else if (pts.length >= 2) { ok = false; break; }
+        }
+        // filled shapes with holes (a frame drawn as a box inside a box) stay in the picture
+        if (ok && kind !== "s" && rects.length > 1 && rects.some(r => rects.some(q => q !== r && q.x0 >= r.x0 - 0.1 && q.y0 >= r.y0 - 0.1 && q.x1 <= r.x1 + 0.1 && q.y1 <= r.y1 + 0.1))) ok = false;
+        if (!ok) { cover(); break; }
+        const clipR = r => { if (!clip) return r; const q = meet(r, clip); return q.x1 - q.x0 < -0.01 || q.y1 - q.y0 < -0.01 ? null : q; };
+        for (let r of rects) {
+          if (!(r = clipR(r))) continue;
+          const w = r.x1 - r.x0, h = r.y1 - r.y0;
+          if (w * h >= 0.6 * W * H) continue; // a page background stays in the picture
+          if (w < 0.3 && h < 0.3) continue;
+          add({ kind: "rect", x: r.x0, y: r.y0, w, h, fill, line, z: k });
+        }
+        for (const e of ellipses) {
+          if (clip && (e.x0 < clip.x0 - 0.5 || e.y0 < clip.y0 - 0.5 || e.x1 > clip.x1 + 0.5 || e.y1 > clip.y1 + 0.5)) continue;
+          add({ kind: "ellipse", x: e.x0, y: e.y0, w: e.x1 - e.x0, h: e.y1 - e.y0, fill, line, z: k });
+        }
+        if (line) for (let [p1, p2] of lines) {
+          if (Math.hypot(p2[0] - p1[0], p2[1] - p1[1]) < 0.5) continue;
+          if (clip) {
+            const inside = q => q[0] >= clip.x0 - 0.5 && q[0] <= clip.x1 + 0.5 && q[1] >= clip.y0 - 0.5 && q[1] <= clip.y1 + 0.5;
+            if (!inside(p1) || !inside(p2)) {
+              if (Math.abs(p1[1] - p2[1]) < 0.3 && p1[1] >= clip.y0 && p1[1] <= clip.y1) { p1 = [Math.max(clip.x0, Math.min(clip.x1, p1[0])), p1[1]]; p2 = [Math.max(clip.x0, Math.min(clip.x1, p2[0])), p2[1]]; }
+              else if (Math.abs(p1[0] - p2[0]) < 0.3 && p1[0] >= clip.x0 && p1[0] <= clip.x1) { p1 = [p1[0], Math.max(clip.y0, Math.min(clip.y1, p1[1]))]; p2 = [p2[0], Math.max(clip.y0, Math.min(clip.y1, p2[1]))]; }
+              else continue;
+              if (Math.hypot(p2[0] - p1[0], p2[1] - p1[1]) < 0.5) continue;
+            }
+          }
+          add({ kind: "line", x1: p1[0], y1: p1[1], x2: p2[0], y2: p2[1], line, z: k });
+        }
+        break;
+      }
+      case O.shadingFill: covers.push({ ...(gs.clip || { x0: 0, y0: 0, x1: W, y1: H }), z: k }); break;
+      default:
+        if (imageOps.has(fn)) { const b = box(U.transform(base, gs.ctm), 0, 0, 1, 1); images.push({ ...b, z: k }); covers.push({ ...b, z: k }); }
+    }
+  }
+  // a shape that something staying in the picture is drawn over stays in the picture too (it would
+  // otherwise jump in front of it)
+  for (let q = shapes.length - 1; q >= 0; q--) {
+    const sb = shapeBox(shapes[q]), z = shapes[q].z;
+    if (covers.some(c => c.z > z && Math.min(c.x1, sb.x1) - Math.max(c.x0, sb.x0) > 0.5 && Math.min(c.y1, sb.y1) - Math.max(c.y0, sb.y0) > 0.5)) shapes.splice(q, 1);
+  }
+  // many tiny pieces (dots, a pattern, a chart's markers) stay in the picture; so does a page that is
+  // one detailed drawing (a map, a plan)
+  const tiny = shapes.filter(sh => sh.kind !== "line" && sh.w < 8 && sh.h < 8);
+  const kept = tiny.length > 100 ? shapes.filter(sh => !(sh.kind !== "line" && sh.w < 8 && sh.h < 8)) : shapes;
+  if (kept.length > 400) return { shapes: [], images };
+  return { shapes: kept, images };
+}
+const shapeBox = s => s.kind === "line"
+  ? { x0: Math.min(s.x1, s.x2) - s.line.w / 2, y0: Math.min(s.y1, s.y2) - s.line.w / 2, x1: Math.max(s.x1, s.x2) + s.line.w / 2, y1: Math.max(s.y1, s.y2) + s.line.w / 2 }
+  : { x0: s.x - (s.line ? s.line.w / 2 : 0), y0: s.y - (s.line ? s.line.w / 2 : 0), x1: s.x + s.w + (s.line ? s.line.w / 2 : 0), y1: s.y + s.h + (s.line ? s.line.w / 2 : 0) };
+// paint shapes out of a page picture, topmost first, with the colour around each one
+function eraseShapes(g, cw, ch, shapes, scale) {
+  const ring = (x0, y0, x1, y1) => {
+    x0 = Math.max(0, Math.floor(x0)); y0 = Math.max(0, Math.floor(y0)); x1 = Math.min(cw - 1, Math.ceil(x1)); y1 = Math.min(ch - 1, Math.ceil(y1));
+    if (x1 <= x0 || y1 <= y0) return null;
+    const votes = new Map();
+    const take = (x, y, w, h) => {
+      if (w < 1 || h < 1 || x < 0 || y < 0 || x + w > cw || y + h > ch) return;
+      const d = g.getImageData(x, y, w, h).data;
+      for (let o = 0; o < d.length; o += 4 * Math.max(1, (d.length / 4 / 48) | 0)) { const key = (d[o] >> 3) << 10 | (d[o + 1] >> 3) << 5 | d[o + 2] >> 3; const v = votes.get(key); if (v) v.n++; else votes.set(key, { n: 1, c: [d[o], d[o + 1], d[o + 2]] }); }
+    };
+    take(x0, y0 - 1, x1 - x0, 1); take(x0, y1 + 1, x1 - x0, 1); take(x0 - 1, y0, 1, y1 - y0); take(x1 + 1, y0, 1, y1 - y0);
+    let best = null;
+    for (const v of votes.values()) if (!best || v.n > best.n) best = v;
+    return best ? `rgb(${best.c[0]},${best.c[1]},${best.c[2]})` : "#ffffff";
+  };
+  g.save();
+  for (const s of [...shapes].sort((a, b) => b.z - a.z)) {
+    const pad = 1.5;
+    if (s.kind === "line") {
+      const w = s.line.w * scale + 2 * pad;
+      const x0 = Math.min(s.x1, s.x2) * scale, x1 = Math.max(s.x1, s.x2) * scale, y0 = Math.min(s.y1, s.y2) * scale, y1 = Math.max(s.y1, s.y2) * scale;
+      const col = ring(x0 - w / 2 - 1, y0 - w / 2 - 1, x1 + w / 2 + 1, y1 + w / 2 + 1);
+      if (!col) continue;
+      g.strokeStyle = col; g.lineWidth = w; g.lineCap = "square"; g.setLineDash([]);
+      g.beginPath(); g.moveTo(s.x1 * scale, s.y1 * scale); g.lineTo(s.x2 * scale, s.y2 * scale); g.stroke();
+    } else {
+      const b = shapeBox(s);
+      const x0 = b.x0 * scale - pad, y0 = b.y0 * scale - pad, x1 = b.x1 * scale + pad, y1 = b.y1 * scale + pad;
+      const col = ring(x0 - 1, y0 - 1, x1 + 1, y1 + 1);
+      if (!col) continue;
+      g.fillStyle = col;
+      if (s.kind === "ellipse") { g.beginPath(); g.ellipse((x0 + x1) / 2, (y0 + y1) / 2, (x1 - x0) / 2, (y1 - y0) / 2, 0, 0, 2 * Math.PI); g.fill(); }
+      else g.fillRect(x0, y0, x1 - x0, y1 - y0);
+    }
+  }
+  g.restore();
+}
+
+// Ruled tables → PowerPoint tables. Horizontal and vertical rules that join up make a grid; a missing
+// rule between two cells merges them (only when the merged cells form a rectangle); shading lined up
+// with the cells becomes cell fill; each piece of text goes into the cell it sits in. Grids that don't
+// work out stay as shapes with text boxes on top.
+function pptTables(shapes, items) {
+  const segs = [];
+  const seg = (dir, c, a, b, w, color, alpha, sh) => { if (b - a > 1) segs.push({ dir, c, a, b, w, color, alpha, sh }); };
+  for (const sh of shapes) {
+    if (sh.kind === "line") {
+      if (Math.abs(sh.y1 - sh.y2) < 0.5) seg("h", (sh.y1 + sh.y2) / 2, Math.min(sh.x1, sh.x2), Math.max(sh.x1, sh.x2), sh.line.w, sh.line.c, sh.line.a, sh);
+      else if (Math.abs(sh.x1 - sh.x2) < 0.5) seg("v", (sh.x1 + sh.x2) / 2, Math.min(sh.y1, sh.y2), Math.max(sh.y1, sh.y2), sh.line.w, sh.line.c, sh.line.a, sh);
+    } else if (sh.kind === "rect") {
+      if (sh.fill && !sh.line && sh.h <= 2.5 && sh.w > 3 * sh.h) seg("h", sh.y + sh.h / 2, sh.x, sh.x + sh.w, sh.h, sh.fill.c, sh.fill.a, sh);
+      else if (sh.fill && !sh.line && sh.w <= 2.5 && sh.h > 3 * sh.w) seg("v", sh.x + sh.w / 2, sh.y, sh.y + sh.h, sh.w, sh.fill.c, sh.fill.a, sh);
+      else if (sh.line && !sh.line.dash) {
+        const { x, y, w, h } = sh, l = sh.line;
+        seg("h", y, x, x + w, l.w, l.c, l.a, sh); seg("h", y + h, x, x + w, l.w, l.c, l.a, sh);
+        seg("v", x, y, y + h, l.w, l.c, l.a, sh); seg("v", x + w, y, y + h, l.w, l.c, l.a, sh);
+      }
+    }
+  }
+  // rules that touch or cross belong to the same grid
+  const parent = segs.map((_, i) => i);
+  const find = i => parent[i] === i ? i : (parent[i] = find(parent[i]));
+  const T = 2;
+  for (let i = 0; i < segs.length; i++) for (let j = i + 1; j < segs.length; j++) {
+    const a = segs[i], b = segs[j];
+    let touch;
+    if (a.dir !== b.dir) { const hh = a.dir === "h" ? a : b, vv = a.dir === "h" ? b : a; touch = hh.c >= vv.a - T && hh.c <= vv.b + T && vv.c >= hh.a - T && vv.c <= hh.b + T; }
+    else touch = Math.abs(a.c - b.c) < 0.8 && a.a <= b.b + T && b.a <= a.b + T;
+    if (touch) parent[find(i)] = find(j);
+  }
+  const groups = new Map();
+  segs.forEach((sg, i) => { const r = find(i); if (!groups.has(r)) groups.set(r, []); groups.get(r).push(sg); });
+  const cluster = vals => {
+    const out = [];
+    for (const v of [...vals].sort((a, b) => a - b)) { const last = out[out.length - 1]; if (last && v - last.v[last.v.length - 1] < 1.5) last.v.push(v); else out.push({ v: [v] }); }
+    return out.map(o => o.v.reduce((a, b) => a + b, 0) / o.v.length);
+  };
+  const tables = [], usedShapes = new Set(), usedItems = new Set();
+  for (const g of groups.values()) {
+    const hs = g.filter(x => x.dir === "h"), vs = g.filter(x => x.dir === "v");
+    if (hs.length < 2 || vs.length < 2) continue;
+    const ys = cluster(hs.map(x => x.c)), xs = cluster(vs.map(x => x.c));
+    const R = ys.length - 1, C = xs.length - 1;
+    if (R < 1 || C < 1 || R * C < 2 || R * C > 600) continue;
+    const X0 = xs[0], X1 = xs[C], Y0 = ys[0], Y1 = ys[R];
+    // every rule has to lie on the grid's lines, inside it
+    if (g.some(x => x.a < (x.dir === "h" ? X0 : Y0) - 3 || x.b > (x.dir === "h" ? X1 : Y1) + 3)) continue;
+    const ruleAt = (dir, c, a, b) => {
+      // the rule covering most of a cell side, or null
+      const list = g.filter(x => x.dir === dir && Math.abs(x.c - c) < 1.5 && x.a < b && x.b > a);
+      const cover = list.reduce((n, x) => n + Math.min(b, x.b) - Math.max(a, x.a), 0);
+      return cover >= 0.8 * (b - a) ? list[0] : null;
+    };
+    const hRule = [], vRule = [];
+    for (let i = 0; i <= R; i++) { hRule[i] = []; for (let j = 0; j < C; j++) hRule[i][j] = ruleAt("h", ys[i], xs[j], xs[j + 1]); }
+    for (let i = 0; i < R; i++) { vRule[i] = []; for (let j = 0; j <= C; j++) vRule[i][j] = ruleAt("v", xs[j], ys[i], ys[i + 1]); }
+    // merged cells
+    const cid = Array.from({ length: R }, (_, i) => Array.from({ length: C }, (_, j) => i * C + j));
+    const up = Array.from({ length: R * C }, (_, k) => k);
+    const f2 = k => up[k] === k ? k : (up[k] = f2(up[k]));
+    for (let i = 0; i < R; i++) for (let j = 0; j < C; j++) {
+      if (j + 1 < C && !vRule[i][j + 1]) up[f2(cid[i][j])] = f2(cid[i][j + 1]);
+      if (i + 1 < R && !hRule[i + 1][j]) up[f2(cid[i][j])] = f2(cid[i + 1][j]);
+    }
+    const spans = new Map();
+    for (let i = 0; i < R; i++) for (let j = 0; j < C; j++) {
+      const r = f2(cid[i][j]);
+      const sp = spans.get(r) || { r0: i, c0: j, r1: i, c1: j, n: 0 };
+      sp.r0 = Math.min(sp.r0, i); sp.c0 = Math.min(sp.c0, j); sp.r1 = Math.max(sp.r1, i); sp.c1 = Math.max(sp.c1, j); sp.n++;
+      spans.set(r, sp);
+    }
+    if ([...spans.values()].some(sp => sp.n !== (sp.r1 - sp.r0 + 1) * (sp.c1 - sp.c0 + 1))) continue;
+    if (spans.size < 2) continue;
+    // text into cells
+    const owner = (i, j) => spans.get(f2(cid[i][j]));
+    const cellText = new Map();
+    let bad = false;
+    for (const t of items) {
+      if (usedItems.has(t)) continue;
+      const cx = (t.x + t.x1) / 2, cy = t.by - 0.35 * t.size;
+      if (cx < X0 || cx > X1 || cy < Y0 || cy > Y1) continue;
+      const j = xs.findIndex((x, q) => q < C && cx >= x && cx <= xs[q + 1]), i = ys.findIndex((y, q) => q < R && cy >= y && cy <= ys[q + 1]);
+      if (i < 0 || j < 0) continue;
+      const sp = owner(i, j);
+      if (t.x < xs[sp.c0] - 2 || t.x1 > xs[sp.c1 + 1] + 2) { bad = true; break; } // text running across a rule: not a real grid
+      if (!cellText.has(sp)) cellText.set(sp, []);
+      cellText.get(sp).push(t);
+    }
+    if (bad || !cellText.size) continue;
+    // shading lined up with the cells
+    const fills = new Map();
+    const fillShapes = shapes.filter(sh => sh.kind === "rect" && sh.fill && !g.some(x => x.sh === sh) && sh.x >= X0 - 2 && sh.y >= Y0 - 2 && sh.x + sh.w <= X1 + 2 && sh.y + sh.h <= Y1 + 2);
+    for (const sh of fillShapes) {
+      let covered = 0;
+      const hit = [];
+      for (const sp of spans.values()) {
+        const cx0 = xs[sp.c0], cx1 = xs[sp.c1 + 1], cy0 = ys[sp.r0], cy1 = ys[sp.r1 + 1];
+        const ov = Math.max(0, Math.min(cx1, sh.x + sh.w) - Math.max(cx0, sh.x)) * Math.max(0, Math.min(cy1, sh.y + sh.h) - Math.max(cy0, sh.y));
+        if (ov >= 0.85 * (cx1 - cx0) * (cy1 - cy0)) { hit.push(sp); covered += ov; }
+      }
+      if (hit.length && covered >= 0.85 * sh.w * sh.h) { for (const sp of hit) fills.set(sp, sh.fill); usedShapes.add(sh); }
+    }
+    // the table
+    const sizes = [...cellText.values()].flat().map(t => t.size).sort((a, b) => a - b);
+    const body = sizes[sizes.length >> 1] || 8;
+    const cells = [];
+    for (let i = 0; i < R; i++) {
+      const row = [];
+      for (let j = 0; j < C; j++) {
+        const sp = owner(i, j);
+        if (sp.r0 !== i || sp.c0 !== j) { row.push({ hMerge: j > sp.c0, vMerge: i > sp.r0, ln: {}, emptySize: body }); continue; }
+        const cx0 = xs[sp.c0], cx1 = xs[sp.c1 + 1], cy0 = ys[sp.r0], cy1 = ys[sp.r1 + 1];
+        const pick = (dir, c, a, b) => { const r = ruleAt(dir, c, a, b); return r ? { w: Math.max(0.25, r.w), c: r.color, a: r.alpha } : null; };
+        const cell = {
+          rowSpan: sp.r1 - sp.r0 + 1, gridSpan: sp.c1 - sp.c0 + 1, fill: fills.get(sp) || null,
+          ln: { L: pick("v", cx0, cy0, cy1), R: pick("v", cx1, cy0, cy1), T: pick("h", cy0, cx0, cx1), B: pick("h", cy1, cx0, cx1) },
+          mar: { l: 0, r: 0, t: 0, b: 0 },
+        };
+        const its = cellText.get(sp);
+        if (its) {
+          its.forEach(t => usedItems.add(t));
+          const lines = wordLines(its.map(t => ({ ...t }))).sort((a, b) => a.by - b.by);
+          const runs = lines.map(l => runsOfLine(l).map(r => ({ ...r, underline: undefined, strike: undefined }))).filter(r => r.length);
+          if (runs.length) {
+            const gaps = lines.slice(1).map((l, q) => l.by - lines[q].by).sort((a, b) => a - b);
+            const pitch = gaps.length ? gaps[gaps.length >> 1] : 0;
+            const lx = Math.min(...lines.map(l => l.x)), rx = Math.max(...lines.map(l => l.x1));
+            const left = lx - cx0, right = cx1 - rx;
+            const algn = left > 3 && Math.abs(left - right) < 2 ? "ctr" : right < left - 3 && right < 6 ? "r" : "l";
+            const first = lines[0];
+            cell.mar = { l: algn === "l" ? Math.max(0, left) : 0, r: algn === "r" ? Math.max(0, right) : 0, b: 0,
+              t: Math.max(0, (pitch ? first.by - PPT_EXACT_ASCENT * pitch : first.by - PPT_ASCENT * first.size) - cy0) };
+            cell.paras = [{ algn, lnPts: pitch || undefined, lines: runs }];
+          }
+        }
+        cell.emptySize = body;
+        row.push(cell);
+      }
+      cells.push(row);
+    }
+    g.forEach(x => usedShapes.add(x.sh));
+    tables.push({ x: X0, y: Y0, cols: xs.slice(1).map((x, j) => x - xs[j]), rows: ys.slice(1).map((y, i) => y - ys[i]), cells, emptySize: body * 0.6 });
+  }
+  return { tables, shapes: shapes.filter(sh => !usedShapes.has(sh)), items: items.filter(t => !usedItems.has(t)) };
+}
+
 // Text lines → text boxes. Lines that sit under each other at an even spacing, with their left edges
 // (or centres) lined up, join one box and keep their line breaks: the slide looks like the page, and a
 // paragraph or a list moves as one piece. Anything that doesn't fit that pattern stays a box per line.
@@ -7759,7 +8137,7 @@ async function pptOcrCopy(idxs, dpi, setMsg) {
 
 async function pdfToPptxBytes(idxs, { editable, dpi, ocr = true }, setMsg) {
   const slides = [];
-  let W = 0, H = 0, textBoxes = 0, pictures = 0, ocrPages = 0;
+  let W = 0, H = 0, textBoxes = 0, pictures = 0, ocrPages = 0, shapeCount = 0, tableCount = 0;
   const scan = editable && ocr ? await pptOcrCopy(idxs, dpi, setMsg) : null;
   try {
     for (const [k, i] of idxs.entries()) {
@@ -7781,21 +8159,37 @@ async function pdfToPptxBytes(idxs, { editable, dpi, ocr = true }, setMsg) {
       const s = Math.min(W / p.w, H / p.h), ox = (W - p.w * s) / 2, oy = (H - p.h * s) / 2;
       const exact = Math.abs(p.w * s - W) < 0.5 && Math.abs(p.h * s - H) < 0.5;
       const pics = p.figs.filter(f => f.kind !== "behind").map((f, j) => ({
-        bytes: f.bytes, ext: f.ext, name: `${f.raster ? "Picture" : "Drawing"} ${j + 1}`,
+        bytes: f.bytes, ext: f.ext, name: `${f.raster ? "Picture" : "Drawing"} ${j + 1}`, z: f.z,
         x: ox + f.x * s, y: oy + f.y * s, w: (f.x1 - f.x) * s, h: (f.y1 - f.y) * s,
       }));
       const sc = r => ({ ...r, size: r.size * s });
-      const texts = pptTextBoxes(p.items, p.scanned).map(b => ({
+      const tb = pptTables(p.shapes || [], p.items);
+      const pos = (x, y) => [ox + x * s, oy + y * s];
+      const shapes = tb.shapes.map(sh => {
+        const line = sh.line && { ...sh.line, w: sh.line.w * s };
+        if (sh.kind === "line") { const [x1, y1] = pos(sh.x1, sh.y1), [x2, y2] = pos(sh.x2, sh.y2); return { ...sh, x1, y1, x2, y2, line }; }
+        const [x, y] = pos(sh.x, sh.y);
+        return { ...sh, x, y, w: sh.w * s, h: sh.h * s, line };
+      });
+      const tables = tb.tables.map(t => {
+        const [x, y] = pos(t.x, t.y);
+        return { x, y, cols: t.cols.map(w => w * s), rows: t.rows.map(h => h * s), emptySize: t.emptySize * s,
+          cells: t.cells.map(row => row.map(c => ({ ...c,
+            ln: Object.fromEntries(Object.entries(c.ln || {}).map(([e, l]) => [e, l && { ...l, w: l.w * s }])),
+            mar: c.mar && Object.fromEntries(Object.entries(c.mar).map(([e, v]) => [e, v * s])),
+            paras: c.paras && c.paras.map(q => ({ ...q, lnPts: q.lnPts && q.lnPts * s, lines: q.lines.map(l => l.map(sc)) })) }))) };
+      });
+      const texts = pptTextBoxes(tb.items, p.scanned).map(b => ({
         x: ox + b.x * s, y: oy + b.y * s, w: b.w * s, h: b.h * s,
         paras: b.paras.map(q => ({ ...q, marL: q.marL * s, indent: q.indent * s, lnPts: q.lnPts && q.lnPts * s, lines: q.lines.map(l => l.map(sc)) })),
       }));
-      textBoxes += texts.length; pictures += pics.length;
-      slides.push({ image: { bytes: p.bgJpeg, ext: "jpeg", x: ox, y: oy, w: p.w * s, h: p.h * s, background: exact, name: "Page background" }, pictures: pics, texts });
+      textBoxes += texts.length; pictures += pics.length; shapeCount += shapes.length; tableCount += tables.length;
+      slides.push({ image: { bytes: p.bgJpeg, ext: "jpeg", x: ox, y: oy, w: p.w * s, h: p.h * s, background: exact, name: "Page background" }, pictures: pics, shapes, tables, texts });
     }
   } finally { if (scan && scan.doc) { try { Promise.resolve((scan.doc.loadingTask || scan.doc).destroy?.()).catch(() => {}); } catch { } } }
   setMsg("Packing the presentation…"); await tick();
   const title = (S.libDoc && (() => { try { return S.libDoc.getTitle(); } catch { return ""; } })()) || baseName();
-  return { bytes: PptxWriter.build({ width: W, height: H, slides, title }), textBoxes, pictures, ocrPages, ocrFailed: scan && scan.failed ? `${plural(scan.count, "scanned page")} stayed pictures: ${scan.failed}` : "" };
+  return { bytes: PptxWriter.build({ width: W, height: H, slides, title }), textBoxes, pictures, ocrPages, shapes: shapeCount, tables: tableCount, ocrFailed: scan && scan.failed ? `${plural(scan.count, "scanned page")} stayed pictures: ${scan.failed}` : "" };
 }
 
 function pdfToPptxPanel() {
@@ -7806,13 +8200,13 @@ function pdfToPptxPanel() {
   const hint = el("p", { class: "hint", style: "margin-top:6px" });
   const setHint = () => {
     hint.textContent = mode === "edit"
-      ? "Each slide is built in layers, at the same spots as on the page: the page background at the back, photos, logos and charts as separate pictures you can move, and the text as editable text boxes (a paragraph or list stays one box, with its original line breaks). Fonts are matched by name; if one isn't installed, PowerPoint substitutes a similar font."
+      ? "Each slide is built in layers, at the same spots as on the page: the page background at the back, boxes, lines and circles as PowerPoint shapes, ruled tables as PowerPoint tables, photos, logos and charts as separate pictures you can move, and the text as editable text boxes (a paragraph or list stays one box, with its original line breaks). Fonts are matched by name; if one isn't installed, PowerPoint substitutes a similar font."
       : "Each slide is a picture of the page: looks exactly like the PDF, but nothing can be edited.";
     ocr.row.style.display = mode === "edit" ? "" : "none";
   };
   setHint();
   openPanel(panelCard("PDF → PowerPoint · Beta", "Each page becomes a slide in a .pptx file that opens in PowerPoint, Keynote, Google Slides and LibreOffice.",
-    el("div", { class: "beta-note" }, "Beta: works in two steps. Scanned pages are read first (OCR), then each slide is built page by page. Shapes and tables stay part of the background picture, and some layouts may need tidying."),
+    el("div", { class: "beta-note" }, "Beta: works in two steps. Scanned pages are read first (OCR), then each slide is built page by page, with boxes, lines, circles and ruled tables as real PowerPoint shapes and tables. Gradients, curves and detailed drawings stay part of the background picture, and some layouts may need tidying."),
     el("div", { class: "field" }, el("span", { class: "flabel" }, "Slides"), seg([["edit", "Editable"], ["image", "Pictures only"]], mode, v => { mode = v; setHint(); }), hint),
     ocr.row,
     field("Picture quality", q), rf,
@@ -7821,7 +8215,7 @@ function pdfToPptxPanel() {
       const editable = mode === "edit";
       const r = await pdfToPptxBytes(idxs, { editable, dpi: +q.value, ocr: ocr.input.checked }, setMsg);
       downloadBlob(new Blob([r.bytes], { type: PPTX_MIME }), baseName() + ".pptx");
-      toast(`Saved ${plural(idxs.length, "slide")}` + (editable ? ` with ${r.textBoxes} text box${r.textBoxes === 1 ? "" : "es"} and ${plural(r.pictures, "picture")}` + (r.ocrPages ? `; ${plural(r.ocrPages, "scanned page")} read with OCR` : "") : ""), "ok", 7000);
+      toast(`Saved ${plural(idxs.length, "slide")}` + (editable ? ` with ${r.textBoxes} text box${r.textBoxes === 1 ? "" : "es"}, ${plural(r.pictures, "picture")}, ${plural(r.shapes, "shape")}` + (r.tables ? ` and ${plural(r.tables, "table")}` : "") + (r.ocrPages ? `; ${plural(r.ocrPages, "scanned page")} read with OCR` : "") : ""), "ok", 7000);
       if (r.ocrFailed) toast(r.ocrFailed, "", 12000);
     })))));
 }
@@ -7991,6 +8385,7 @@ const BULLET_RE = /^([\u2022\u25AA\u25AB\u25CF\u25CB\u25E6\u2023\u2043\u2219\u00
 async function wordPage(i, { dpi, doc, slide }) {
   const page = await (doc || S.viewDoc).getPage(i + 1);
   const vp1 = page.getViewport({ scale: 1, rotation: page.rotate });
+  const vec = slide ? await pdfVectorShapes(page, vp1) : null;
   const scale = capScale(vp1.width, vp1.height, dpi / 72);
   const vp = page.getViewport({ scale, rotation: page.rotate });
   const W = vp1.width, H = vp1.height;
@@ -8236,8 +8631,33 @@ async function wordPage(i, { dpi, doc, slide }) {
     f.bytes = await crop(f, f.kind === "figtext" ? full : canvas, photo ? "image/jpeg" : "image/png");
     out.push(f);
   }
-  let bgJpeg = null;
+  let bgJpeg = null, shapes = [];
   if (slide) {
+    // shapes inside a chart or drawing that stays a picture belong to the picture; a drawing made only of
+    // shapes (a coloured bar, a box) becomes those shapes instead of a picture
+    shapes = vec.shapes;
+    const inRect = (b, f) => b.x0 >= f.x - 1.5 && b.y0 >= f.y - 1.5 && b.x1 <= f.x1 + 1.5 && b.y1 <= f.y1 + 1.5;
+    for (const f of out) {
+      if (f.kind === "behind") continue;
+      if (f.raster) {
+        // its place in the drawing order: the image drawn at that spot
+        let best = null, bestA = 0;
+        for (const im of vec.images) { const a = Math.max(0, Math.min(im.x1, f.x1) - Math.max(im.x0, f.x)) * Math.max(0, Math.min(im.y1, f.y1) - Math.max(im.y0, f.y)); if (a > bestA) { bestA = a; best = im; } }
+        if (best) f.z = best.z;
+        continue;
+      }
+      const inside = shapes.filter(sh => inRect(shapeBox(sh), f));
+      if (!inside.length) continue;
+      const u = inside.map(shapeBox).reduce((a, b) => ({ x0: Math.min(a.x0, b.x0), y0: Math.min(a.y0, b.y0), x1: Math.max(a.x1, b.x1), y1: Math.max(a.y1, b.y1) }));
+      // (the drawing's box comes from a 2pt grid, so allow a few points)
+      if (u.x0 <= f.x + 6 && u.y0 <= f.y + 6 && u.x1 >= f.x1 - 6 && u.y1 >= f.y1 - 6) {
+        f.drop = true;
+        // its labels become text boxes again
+        if (f.kind === "figtext") for (const t of items) if (t.inFig) { const cx = (t.x + t.x1) / 2, cy = t.by - 0.35 * t.size; if (cx >= f.x && cx <= f.x1 && cy >= f.y && cy <= f.y1) t.inFig = false; }
+      } else { const set = new Set(inside); shapes = shapes.filter(sh => !set.has(sh)); }
+    }
+    for (let k = out.length - 1; k >= 0; k--) if (out[k].drop) out.splice(k, 1);
+    if (shapes.length) eraseShapes(g, canvas.width, canvas.height, shapes, scale);
     // fill each separated picture's spot with the colour around it, so moving the picture leaves no copy behind
     const d = g.getImageData(0, 0, canvas.width, canvas.height).data;
     for (const f of out) {
@@ -8266,7 +8686,7 @@ async function wordPage(i, { dpi, doc, slide }) {
     const g3 = c3.getContext("2d"); g3.fillStyle = `rgb(${paper[0]},${paper[1]},${paper[2]})`; g3.fillRect(0, 0, 8, 8);
     paperPng = new Uint8Array(await (await canvasToBlob(c3, "image/png")).arrayBuffer());
   }
-  return { w: W, h: H, items: items.filter(t => !t.inFig), figs: out, scanned, paperPng, bgJpeg };
+  return { w: W, h: H, items: items.filter(t => !t.inFig), figs: out, scanned, paperPng, bgJpeg, shapes };
 }
 
 // text pieces → lines: [{x, x1, by, size, top, bottom, items}]
@@ -8949,7 +9369,7 @@ function docxToPdfPanel(initialFiles = []) {
   if (initialFiles.length) load(initialFiles[0]);
 }
 
-Object.assign(window.__pdf44ll || (window.__pdf44ll = {}), { DOCX, DocxWriter, pdfToDocxBytes, docxToPdfBytes, _word: { wordPage, wordLines, wordOrder, wordBlocks }, _ppt: { pptTextBoxes, pptOcrCopy, pdfToPptxBytes } });
+Object.assign(window.__pdf44ll || (window.__pdf44ll = {}), { DOCX, DocxWriter, pdfToDocxBytes, docxToPdfBytes, _word: { wordPage, wordLines, wordOrder, wordBlocks }, _ppt: { pptTextBoxes, pptOcrCopy, pdfToPptxBytes, pdfVectorShapes, pptTables } });
 
 </script>
 </body>
