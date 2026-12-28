@@ -570,7 +570,7 @@ body.dragging .home-drop { border-color: var(--accent); background: var(--accent
     <details><summary>Are these PDF tools really free?</summary><p>Yes. PDF44LL is free to use, with no account, no watermark added to your files and no page limit set by us.</p></details><details><summary>Are my files uploaded to a server?</summary><p>No. Everything runs in your browser on your own device. Your PDFs, images and documents are never sent anywhere, and there is no tracking.</p></details><details><summary>Can I use it on my phone?</summary><p>Yes. It works in Chrome, Edge, Firefox and Safari on desktop and mobile. Very large or scanned PDFs can be slow on older phones.</p></details><details><summary>Can it make a scanned PDF searchable?</summary><p>Yes. The OCR tool reads English text in scanned pages and adds an invisible text layer, so you can search, select and copy the text.</p></details><details><summary>How do I make a PDF smaller?</summary><p>Open PDF Slimmer and pick Light (lossless), Medium (smaller images) or Strong (smallest file). You see the new size before you apply it.</p></details><details><summary>Can it convert PDF to Word or PowerPoint?</summary><p>Yes. PDF to Word makes an editable .docx and PDF to PowerPoint makes an editable .pptx. Word and PowerPoint files can also be converted to PDF.</p></details><details><summary>What if my PDF is very large?</summary><p>It still works, because nothing is uploaded, but your own device does the work, so very large files (about 100 MB or more, or 40 MB on phones) can be slow. Work on one big file at a time and export often. For big files PDF44LL keeps fewer undo steps to save memory, and if the browser closes before you export it offers to restore your unsaved work next time.</p></details>
   </section>
   <footer class="home-footer">
-    PDF44LL v4.4.1 · system.core: pdf-lib + pdf.js · status: <span class="status-online">● ONLINE</span> · fully local<br>
+    PDF44LL v4.5 · system.core: pdf-lib + pdf.js · status: <span class="status-online">● ONLINE</span> · fully local<br>
     Press <kbd>?</kbd> in the editor for keyboard shortcuts<br>
     <button class="btn ghost" id="tip-btn" type="button">☕ Buy me a coffee</button>
   </footer>
@@ -2425,16 +2425,32 @@ const PptxWriter = (() => {
   const VIEW_PROPS = `${HEAD}<p:viewPr ${NS}><p:normalViewPr><p:restoredLeft sz="15620"/><p:restoredTop sz="94660"/></p:normalViewPr><p:gridSpacing cx="76200" cy="76200"/></p:viewPr>`;
   const TABLE_STYLES = `${HEAD}<a:tblStyleLst xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" def="{5C22544A-7EE6-4342-B048-85BDC9FD1C3A}"/>`;
 
-  function textBox(id, t) {
-    const runs = t.runs.map(r => {
-      const sz = Math.max(100, Math.min(400000, Math.round(r.size * 100)));
-      const face = esc(r.font || "Arial");
-      const t = r.text;
-      const lang = /[\u3040-\u30ff]/.test(t) ? "ja-JP" : /[\uac00-\ud7af]/.test(t) ? "ko-KR" : /[\u4e00-\u9fff]/.test(t) ? "zh-CN" : /[\u0600-\u06ff]/.test(t) ? "ar-SA" : /[\u0590-\u05ff]/.test(t) ? "he-IL" : /[\u0400-\u04ff]/.test(t) ? "ru-RU" : /[\u0e00-\u0e7f]/.test(t) ? "th-TH" : "en-US";
-      return `<a:r><a:rPr lang="${lang}"${lang !== "en-US" ? ' altLang="en-US"' : ""} sz="${sz}"${r.bold ? ' b="1"' : ' b="0"'}${r.italic ? ' i="1"' : ' i="0"'} dirty="0"><a:solidFill><a:srgbClr val="${r.color || "000000"}"/></a:solidFill><a:latin typeface="${face}"/><a:ea typeface="${face}"/><a:cs typeface="${face}"/></a:rPr><a:t>${esc(r.text)}</a:t></a:r>`;
-    }).join("");
-    return `<p:sp><p:nvSpPr><p:cNvPr id="${id}" name="Text ${id}"/><p:cNvSpPr txBox="1"/><p:nvPr/></p:nvSpPr><p:spPr><a:xfrm><a:off x="${E(t.x)}" y="${E(t.y)}"/><a:ext cx="${Math.max(1, E(t.w))}" cy="${Math.max(1, E(t.h))}"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom><a:noFill/></p:spPr><p:txBody><a:bodyPr wrap="none" lIns="0" tIns="0" rIns="0" bIns="0" rtlCol="0" anchor="t"><a:noAutofit/></a:bodyPr><a:lstStyle/><a:p><a:pPr><a:lnSpc><a:spcPct val="100000"/></a:lnSpc><a:spcBef><a:spcPts val="0"/></a:spcBef><a:spcAft><a:spcPts val="0"/></a:spcAft><a:buNone/></a:pPr>${runs}</a:p></p:txBody></p:sp>`;
+  const langOf = t => /[\u3040-\u30ff]/.test(t) ? "ja-JP" : /[\uac00-\ud7af]/.test(t) ? "ko-KR" : /[\u4e00-\u9fff]/.test(t) ? "zh-CN" : /[\u0600-\u06ff]/.test(t) ? "ar-SA" : /[\u0590-\u05ff]/.test(t) ? "he-IL" : /[\u0400-\u04ff]/.test(t) ? "ru-RU" : /[\u0e00-\u0e7f]/.test(t) ? "th-TH" : "en-US";
+  // one run of text; link: url → relationship id
+  function runXml(r, linkRel) {
+    const sz = Math.max(100, Math.min(400000, Math.round(r.size * 100)));
+    const face = esc(r.font || "Arial");
+    const lang = langOf(r.text);
+    const base = r.vertAlign === "superscript" ? ' baseline="30000"' : r.vertAlign === "subscript" ? ' baseline="-25000"' : "";
+    const link = r.link && linkRel ? `<a:hlinkClick r:id="${linkRel(r.link)}"/>` : "";
+    return `<a:r><a:rPr lang="${lang}"${lang !== "en-US" ? ' altLang="en-US"' : ""} sz="${sz}"${r.bold ? ' b="1"' : ' b="0"'}${r.italic ? ' i="1"' : ' i="0"'}${r.underline ? ' u="sng"' : ""}${r.strike ? ' strike="sngStrike"' : ""}${base} dirty="0"><a:solidFill><a:srgbClr val="${r.color || "000000"}"/></a:solidFill><a:latin typeface="${face}"/><a:ea typeface="${face}"/><a:cs typeface="${face}"/>${link}</a:rPr><a:t>${esc(r.text)}</a:t></a:r>`;
   }
+  // t: { x, y, w, h, wrap, runs } (one line) or { x, y, w, h, wrap, paras: [{ algn, marL, indent, lnPts, lines: [[runs]] }] }
+  function textBox(id, t, linkRel) {
+    const paras = t.paras || [{ lines: [t.runs] }];
+    const ps = paras.map(p => {
+      const ln = p.lnPts ? `<a:spcPts val="${Math.max(0, Math.min(158400, Math.round(p.lnPts * 100)))}"/>` : '<a:spcPct val="100000"/>';
+      const attrs = (p.marL ? ` marL="${Math.max(0, E(p.marL))}"` : "") + (p.indent ? ` indent="${E(p.indent)}"` : "") + (p.algn && p.algn !== "l" ? ` algn="${p.algn}"` : "");
+      const body = p.lines.map((runs, j) => {
+        const prev = j ? p.lines[j - 1][p.lines[j - 1].length - 1] : null;
+        const br = prev ? `<a:br><a:rPr lang="en-US" sz="${Math.max(100, Math.min(400000, Math.round(prev.size * 100)))}" dirty="0"/></a:br>` : "";
+        return br + runs.map(r => runXml(r, linkRel)).join("");
+      }).join("");
+      return `<a:p><a:pPr${attrs}><a:lnSpc>${ln}</a:lnSpc><a:spcBef><a:spcPts val="0"/></a:spcBef><a:spcAft><a:spcPts val="0"/></a:spcAft><a:buNone/></a:pPr>${body}</a:p>`;
+    }).join("");
+    return `<p:sp><p:nvSpPr><p:cNvPr id="${id}" name="Text ${id}"/><p:cNvSpPr txBox="1"/><p:nvPr/></p:nvSpPr><p:spPr><a:xfrm><a:off x="${E(t.x)}" y="${E(t.y)}"/><a:ext cx="${Math.max(1, E(t.w))}" cy="${Math.max(1, E(t.h))}"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom><a:noFill/></p:spPr><p:txBody><a:bodyPr wrap="${t.wrap ? "square" : "none"}" lIns="0" tIns="0" rIns="0" bIns="0" rtlCol="0" anchor="t"><a:noAutofit/></a:bodyPr><a:lstStyle/>${ps}</p:txBody></p:sp>`;
+  }
+  const picXml = (id, name, rel, x, y, w, h) => `<p:pic><p:nvPicPr><p:cNvPr id="${id}" name="${esc(name)}"/><p:cNvPicPr><a:picLocks noChangeAspect="1"/></p:cNvPicPr><p:nvPr/></p:nvPicPr><p:blipFill><a:blip r:embed="${rel}"/><a:stretch><a:fillRect/></a:stretch></p:blipFill><p:spPr><a:xfrm><a:off x="${E(x)}" y="${E(y)}"/><a:ext cx="${Math.max(1, E(w))}" cy="${Math.max(1, E(h))}"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></p:spPr></p:pic>`;
 
   // slides: [{ image: {bytes, ext, x, y, w, h, background}, texts: [{x,y,w,h,runs:[{text,size,bold,italic,color,font}]}] }]
   function build({ width, height, slides, title = "" }) {
@@ -2454,17 +2470,36 @@ const PptxWriter = (() => {
     slides.forEach((s, i) => {
       const n = i + 1;
       const rels = [`<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/slideLayout" Target="../slideLayouts/slideLayout1.xml"/>`];
-      let bg = "", pic = "", id = 2;
-      if (s.image) {
-        const ext = s.image.ext === "png" ? "png" : "jpeg";
+      let bg = "", pic = "", id = 2, rid = 2;
+      const addMedia = (bytes, ext) => {
+        ext = ext === "png" ? "png" : "jpeg";
         usedExt.add(ext);
-        const media = `image${n}.${ext}`;
-        files[`ppt/media/${media}`] = [s.image.bytes, { level: 0 }];
-        rels.push(`<Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="../media/${media}"/>`);
-        if (s.image.background) bg = `<p:bg><p:bgPr><a:blipFill dpi="0" rotWithShape="1"><a:blip r:embed="rId2"/><a:srcRect/><a:stretch><a:fillRect/></a:stretch></a:blipFill><a:effectLst/></p:bgPr></p:bg>`;
-        else pic = `<p:pic><p:nvPicPr><p:cNvPr id="${id++}" name="Page ${n}"/><p:cNvPicPr><a:picLocks noChangeAspect="1"/></p:cNvPicPr><p:nvPr/></p:nvPicPr><p:blipFill><a:blip r:embed="rId2"/><a:stretch><a:fillRect/></a:stretch></p:blipFill><p:spPr><a:xfrm><a:off x="${E(s.image.x * k)}" y="${E(s.image.y * k)}"/><a:ext cx="${E(s.image.w * k)}" cy="${E(s.image.h * k)}"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></p:spPr></p:pic>`;
+        const media = `image${n}_${rid}.${ext}`;
+        files[`ppt/media/${media}`] = [bytes, { level: 0 }];
+        rels.push(`<Relationship Id="rId${rid}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="../media/${media}"/>`);
+        return `rId${rid++}`;
+      };
+      if (s.image) {
+        const rel = addMedia(s.image.bytes, s.image.ext);
+        if (s.image.background) bg = `<p:bg><p:bgPr><a:blipFill dpi="0" rotWithShape="1"><a:blip r:embed="${rel}"/><a:srcRect/><a:stretch><a:fillRect/></a:stretch></a:blipFill><a:effectLst/></p:bgPr></p:bg>`;
+        else pic = picXml(id++, s.image.name || `Page ${n}`, rel, s.image.x * k, s.image.y * k, s.image.w * k, s.image.h * k);
       }
-      const texts = (s.texts || []).map(t => textBox(id++, { x: t.x * k, y: t.y * k, w: t.w * k, h: t.h * k, runs: t.runs.map(r => ({ ...r, size: r.size * k })) })).join("");
+      // separate pictures (photos, logos, charts), in page order
+      for (const [j, im] of (s.pictures || []).entries()) pic += picXml(id++, im.name || `Picture ${j + 1}`, addMedia(im.bytes, im.ext), im.x * k, im.y * k, im.w * k, im.h * k);
+      const links = new Map();
+      const linkRel = url => {
+        if (!links.has(url)) {
+          links.set(url, `rId${rid}`);
+          rels.push(`<Relationship Id="rId${rid++}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/hyperlink" Target="${esc(url)}" TargetMode="External"/>`);
+        }
+        return links.get(url);
+      };
+      const sc = r => ({ ...r, size: r.size * k });
+      const texts = (s.texts || []).map(t => textBox(id++, {
+        x: t.x * k, y: t.y * k, w: t.w * k, h: t.h * k, wrap: t.wrap,
+        runs: t.runs && t.runs.map(sc),
+        paras: t.paras && t.paras.map(p => ({ ...p, marL: (p.marL || 0) * k, indent: (p.indent || 0) * k, lnPts: p.lnPts && p.lnPts * k, lines: p.lines.map(l => l.map(sc)) })),
+      }, linkRel)).join("");
       put(`ppt/slides/slide${n}.xml`, `${HEAD}<p:sld ${NS}><p:cSld>${bg}<p:spTree>${GRP}${pic}${texts}</p:spTree></p:cSld><p:clrMapOvr><a:masterClrMapping/></p:clrMapOvr></p:sld>`);
       put(`ppt/slides/_rels/slide${n}.xml.rels`, `${HEAD}<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">${rels.join("")}</Relationships>`);
       ctypes.push(`<Override PartName="/ppt/slides/slide${n}.xml" ContentType="application/vnd.openxmlformats-officedocument.presentationml.slide+xml"/>`);
@@ -6997,11 +7032,15 @@ async function createOcrWorker(onProgress) {
   const T = await loadTesseract();
   const abs = p => new URL(p, location.href).href.replace(/\/$/, "");
   try {
-    return await T.createWorker("eng", 1, {
+    const worker = await T.createWorker("eng", 1, {
       workerPath: abs("ocr/worker.min.js"), corePath: abs("ocr"), langPath: abs("ocr/lang"),
       gzip: true, cacheMethod: "none", workerBlobURL: true,
       logger: m => { if (m.status === "recognizing text") onProgress?.(m.progress); },
     });
+    // find the page layout (columns, captions) like Tesseract itself does; tesseract.js's default reads the
+    // page as one block, which joins lines across columns
+    await worker.setParameters({ tessedit_pageseg_mode: "3" });
+    return worker;
   } catch (e) {
     console.error(e);
     throw new UserError("The OCR engine couldn't start. Make sure the ocr folder is uploaded next to index.html and that you opened the site over the web, not from a file.");
@@ -7017,13 +7056,20 @@ function addOcrText(pdfPage, font, charset, words, canvasW, canvasH) {
   let n = 0;
   for (const w of words) {
     const str = [...w.text].map(ch => (charset.has(ch.codePointAt(0)) ? ch : "")).join("");
-    if (!str.trim() || w.confidence < 30) continue;
+    if (!str.trim() || w.confidence < 30 || ([...str].length === 1 && w.confidence < 60)) continue;
     const bw = (w.bbox.x1 - w.bbox.x0) * kx, bh = (w.bbox.y1 - w.bbox.y0) * ky;
-    const size = Math.max(1, bh * 0.85);
+    let size = Math.max(1, bh * 0.85), baseY = f.H - w.bbox.y1 * ky + bh * 0.2;
+    // the words of a line share its size and baseline (from the line, not each word's own box)
+    const L = w.line, bl = L && L.baseline, rh = L && L.rowAttributes && L.rowAttributes.rowHeight;
+    if (bl && rh > 0) {
+      const t = bl.x1 !== bl.x0 ? (w.bbox.x0 - bl.x0) / (bl.x1 - bl.x0) : 0;
+      const y = bl.y0 + (bl.y1 - bl.y0) * t;
+      if (y >= w.bbox.y0 && y <= w.bbox.y1 + 0.5 * (w.bbox.y1 - w.bbox.y0)) { size = Math.max(1, rh * 1.07 * ky); baseY = f.H - y * ky; }
+    }
     const natural = font.widthOfTextAtSize(str, size);
     if (!(natural > 0) || !(bw > 0)) continue;
     const squeeze = Math.max(10, Math.min(1000, bw / natural * 100));
-    const p = toUser(f, w.bbox.x0 * kx, f.H - w.bbox.y1 * ky + bh * 0.2);
+    const p = toUser(f, w.bbox.x0 * kx, baseY);
     ops.push(PDFLib.setFontAndSize(key, size), PDFLib.setCharacterSqueeze(squeeze),
       PDFLib.setTextMatrix(c, s, -s, c, p.x, p.y), PDFLib.showText(font.encodeText(str)));
     n++;
@@ -7039,6 +7085,7 @@ async function ocrBytes(idxs, { dpi, skipText }, setMsg) {
   setMsg("Starting the OCR engine (first time takes a few seconds)…");
   let cur = "";
   const worker = await createOcrWorker(p => setMsg(`${cur} · ${Math.round(p * 100)}%`));
+  await worker.setParameters({ user_defined_dpi: String(dpi) }); // the pages are drawn at this resolution
   let pages = 0, words = 0, skipped = 0;
   try {
     for (let k = 0; k < idxs.length; k++) {
@@ -7050,7 +7097,7 @@ async function ocrBytes(idxs, { dpi, skipText }, setMsg) {
       const { canvas } = await renderToCanvas(i, w * dpi / 72, { dpr: 1 });
       const { data } = await worker.recognize(canvas, {}, { blocks: true });
       const list = [];
-      for (const b of data.blocks || []) for (const p of b.paragraphs || []) for (const l of p.lines || []) for (const wd of l.words || []) list.push(wd);
+      for (const b of data.blocks || []) for (const p of b.paragraphs || []) for (const l of p.lines || []) for (const wd of l.words || []) { wd.line = l; list.push(wd); }
       const n = addOcrText(doc.getPage(i), font, charset, list, canvas.width, canvas.height);
       canvas.width = canvas.height = 0;
       if (n) { pages++; words += n; }
@@ -7554,47 +7601,228 @@ function groupTextLines(items) {
 }
 
 const PPT_ASCENT = 0.95; // PowerPoint puts the first baseline about this many font sizes below the box top
-async function pdfToPptxBytes(idxs, { editable, dpi }, setMsg) {
-  const slides = [];
-  let W = 0, H = 0, textBoxes = 0;
-  for (const [k, i] of idxs.entries()) {
-    setMsg(`Converting page ${i + 1} (${k + 1} of ${idxs.length})…`);
-    await tick();
-    const p = await pageForSlide(i, { editable, dpi });
-    if (!k) { W = p.w; H = p.h; }
-    // fit the page into the slide (pages of another shape are centred)
-    const s = Math.min(W / p.w, H / p.h), ox = (W - p.w * s) / 2, oy = (H - p.h * s) / 2;
-    const exact = Math.abs(p.w * s - W) < 0.5 && Math.abs(p.h * s - H) < 0.5;
-    const texts = p.lines.map(b => ({
-      x: ox + b.x * s, y: oy + (b.by - PPT_ASCENT * b.size) * s, w: (b.x1 - b.x) * s * 1.04 + 2, h: b.size * 1.25 * s,
-      runs: b.runs.map(r => ({ ...r, size: r.size * s })),
-    }));
-    textBoxes += texts.length;
-    slides.push({ image: { bytes: p.jpeg, ext: "jpeg", x: ox, y: oy, w: p.w * s, h: p.h * s, background: exact }, texts });
+const PPT_EXACT_ASCENT = 0.8; // with exact line spacing, the first baseline sits this many line pitches below the top
+
+// Text lines → text boxes. Lines that sit under each other at an even spacing, with their left edges
+// (or centres) lined up, join one box and keep their line breaks: the slide looks like the page, and a
+// paragraph or a list moves as one piece. Anything that doesn't fit that pattern stays a box per line.
+function pptTextBoxes(items, scanned) {
+  const lines = wordLines(items);
+  if (scanned) for (const l of lines) {
+    // OCR sizes vary word by word (ascenders, capitals): one size per line reads better
+    const sizes = l.items.filter(t => !t.va).map(t => t.size).sort((a, b) => a - b);
+    const sz = sizes.length ? sizes[sizes.length >> 1] : l.size;
+    for (const t of l.items) if (!t.va) t.size = sz;
+    l.size = sz;
   }
+  lines.sort((a, b) => a.by - b.by || a.x - b.x);
+  const blocks = [], done = [];
+  const cx = l => (l.x + l.x1) / 2;
+  for (const l of lines) {
+    const bullet = isBulletLine(l);
+    const tol = 0.5 * l.size + 1;
+    let best = null, bestD = Infinity;
+    for (const b of blocks) {
+      const last = b.lines[b.lines.length - 1];
+      // (a heading over its paragraph is often only a little bigger: a second line has to match closely)
+      if (Math.abs(last.size - l.size) > (scanned && b.lines.length > 1 ? 0.15 : scanned ? 0.08 : 0.12) * Math.max(last.size, l.size)) continue;
+      if (last.items[0].color !== l.items[0].color) continue; // a coloured heading over black text: two boxes
+      const gap = l.by - last.by;
+      if (gap < 0.95 * l.size || gap > 1.8 * l.size) continue;
+      if (b.pitch && Math.abs(gap - b.pitch) > (scanned ? 0.1 : 0.06) * b.pitch + 0.4) continue;
+      const para = b.paras[b.paras.length - 1];
+      let mode = null;
+      if (b.mode !== "ctr") {
+        if (bullet ? (b.bulletX !== null && Math.abs(l.x - b.bulletX) < tol) || Math.abs(l.x - b.x0) < tol
+          : Math.abs(l.x - para.contX) < tol || (para.bullet && Math.abs(l.x - para.textX) < tol) || Math.abs(l.x - b.x0) < tol
+            || (!para.bullet && para.lines.length === 1 && l.x < para.firstX - tol && para.firstX - l.x < 5 * l.size)) mode = "l";
+      }
+      if (!mode && b.mode !== "l" && !bullet && !para.bullet && Math.abs(cx(l) - cx(last)) < tol && b.lines.every(m => !isBulletLine(m))) mode = "ctr";
+      if (!mode) continue;
+      // nothing else may sit between the two lines
+      const lo = Math.min(l.x, b.x0), hi = Math.max(l.x1, b.x1);
+      if (done.some(m => m.by > last.by + 0.2 * m.size && m.by < l.by - 0.2 * m.size && m.x < hi && m.x1 > lo)) continue;
+      const d = Math.abs(gap - (b.pitch || gap)) + Math.abs(mode === "l" ? l.x - para.contX : cx(l) - cx(last)) * 0.5;
+      if (d < bestD) { bestD = d; best = { b, mode, gap }; }
+    }
+    const textX = bullet ? l.items[1].x : l.x;
+    if (best) {
+      const { b, mode, gap } = best;
+      b.mode = mode;
+      if (!b.pitch) b.pitch = gap;
+      b.lines.push(l);
+      b.x0 = Math.min(b.x0, l.x); b.x1 = Math.max(b.x1, l.x1);
+      const para = b.paras[b.paras.length - 1];
+      if (bullet) { b.paras.push({ bullet: true, bulletX: l.x, textX, firstX: l.x, contX: textX, lines: [l] }); if (b.bulletX === null) b.bulletX = l.x; }
+      else if (mode === "ctr" || (para.bullet ? Math.abs(l.x - para.textX) < tol : para.lines.length === 1 || Math.abs(l.x - para.contX) < tol)) {
+        if (!para.bullet && para.lines.length === 1 && mode === "l") para.contX = l.x;
+        para.lines.push(l);
+      } else b.paras.push({ bullet: false, firstX: l.x, contX: l.x, lines: [l] });
+    } else {
+      blocks.push({ lines: [l], pitch: 0, mode: null, x0: l.x, x1: l.x1, bulletX: bullet ? l.x : null,
+        paras: [{ bullet, bulletX: l.x, textX, firstX: l.x, contX: textX, lines: [l] }] });
+    }
+    done.push(l);
+  }
+  // scans: the replacement font is narrower or wider than the scanned one, so size each box's text
+  // to span the same width as on the page (one size per box, so a paragraph stays even)
+  if (scanned) {
+    const g = (pptTextBoxes.ctx ||= document.createElement("canvas").getContext("2d"));
+    for (const b of blocks) {
+      const ocrSize = b.lines.map(l => l.size).sort((x, y) => x - y)[b.lines.length >> 1];
+      const fits = b.lines.map(l => {
+        g.font = `100px "${l.items[0].face || "Arial"}", Arial, sans-serif`;
+        const w100 = g.measureText(l.text).width;
+        return w100 > 0 && l.text.length >= 3 ? [(l.x1 - l.x) / (w100 / 100), l.text.length] : null;
+      }).filter(v => v);
+      // the largest size at which every line fits (justified lines are stretched on the page); a longer
+      // line measures more reliably than OCR's own height estimate
+      const fit = fits.length ? Math.min(...fits.map(f => f[0])) : ocrSize, long = fits.some(f => f[1] >= 8);
+      b.fit = Math.max((long ? 0.6 : 0.7) * ocrSize, Math.min(1.15 * ocrSize, fit));
+    }
+    // boxes close to the page's main text size share it, unless that would make their lines run long
+    // (the main size: the one three quarters of the text can take)
+    const bySize = blocks.map(b => [b.fit, b.lines.reduce((n, l) => n + l.text.length, 0)]).sort((x, y) => x[0] - y[0]);
+    const quarter = bySize.reduce((n, [, c]) => n + c, 0) / 4;
+    let acc = 0, body = 0;
+    for (const [sz, c] of bySize) { acc += c; if (acc >= quarter) { body = sz; break; } }
+    for (const b of blocks) {
+      const to = Math.round((body && b.fit >= 0.97 * body && b.fit < 1.08 * body ? body : b.fit) * 2) / 2;
+      for (const l of b.lines) { l.size = to; for (const t of l.items) t.size = to; }
+    }
+  }
+  const boxes = [];
+  for (const b of blocks) {
+    const first = b.lines[0];
+    // underlines and strike-throughs are drawn in the page background already
+    const lineRuns = l => lineRuns0(l).map(r => ({ ...r, underline: undefined, strike: undefined }));
+    const lineRuns0 = l => {
+      if (!isBulletLine(l)) return runsOfLine(l);
+      // the bullet, a tab, then the text: the tab lands on the hanging indent, like the page
+      const [r0] = runsOfLine({ items: [l.items[0]] });
+      return [{ ...r0, text: l.items[0].text.trim() + "\t", underline: undefined, link: undefined }, ...runsOfLine({ items: l.items.slice(1) })];
+    };
+    if (b.lines.length === 1) {
+      const runs = lineRuns(first);
+      if (!runs.length) continue;
+      const para = b.paras[0];
+      boxes.push({ x: b.x0, y: first.by - PPT_ASCENT * first.size, w: (b.x1 - b.x0) * 1.04 + 2, h: first.size * 1.25, lines: 1,
+        paras: [{ marL: para.bullet ? para.textX - b.x0 : 0, indent: para.bullet ? para.bulletX - para.textX : 0, lines: [runs] }] });
+      continue;
+    }
+    const pad = (b.x1 - b.x0) * 0.02 + 1;
+    const paras = b.paras.map(p => ({
+      algn: b.mode === "ctr" ? "ctr" : "l",
+      marL: b.mode === "ctr" ? 0 : p.contX - b.x0,
+      indent: b.mode === "ctr" ? 0 : p.firstX - p.contX,
+      lnPts: b.pitch,
+      lines: p.lines.map(lineRuns),
+    })).filter(p => p.lines.some(r => r.length));
+    if (!paras.length) continue;
+    boxes.push({
+      x: b.mode === "ctr" ? b.x0 - pad : b.x0, y: first.by - PPT_EXACT_ASCENT * b.pitch,
+      w: (b.x1 - b.x0) + (b.mode === "ctr" ? 2 * pad : 2 * pad), h: b.lines.length * b.pitch + 0.1 * first.size,
+      lines: b.lines.length, paras,
+    });
+  }
+  return boxes;
+}
+
+// Pages without text but with a picture on them are scans: read those first, into a temporary copy
+async function pptOcrCopy(idxs, dpi, setMsg) {
+  const need = [];
+  const OPS = window.pdfjsLib.OPS;
+  const pictureOps = new Set([OPS.paintImageXObject, OPS.paintInlineImageXObject, OPS.paintImageXObjectRepeat, OPS.paintImageMaskXObject].filter(v => v !== undefined));
+  for (const [k, i] of idxs.entries()) {
+    setMsg(`Step 1 of 2 · checking page ${i + 1} for scanned text (${k + 1} of ${idxs.length})…`);
+    if ((await pageToText(i).catch(() => "")).replace(/\s/g, "").length > 20) continue;
+    try {
+      const page = await S.viewDoc.getPage(i + 1);
+      const ops = await page.getOperatorList();
+      if (ops.fnArray.some(f => pictureOps.has(f))) need.push(i);
+    } catch { }
+  }
+  if (!need.length) return null;
+  try {
+    const { bytes, words } = await ocrBytes(need, { dpi: Math.max(200, Math.min(300, dpi)), skipText: false },
+      m => setMsg(`Step 1 of 2 · reading scanned pages (OCR) · ${m.replace(/^Reading page (\d+) of (\d+)/, "page $1 of $2")}`));
+    if (!words) return null;
+    const doc = await openWithPdfjs(await pdfjsReady, bytes);
+    return { doc, pages: new Set(need), count: need.length };
+  } catch (e) {
+    // the slides still get made; the scanned pages just stay pictures
+    if (/memory/i.test(String(e && e.message))) throw e;
+    console.warn(e);
+    return { failed: e instanceof UserError ? e.message : "OCR couldn't read this file.", count: need.length };
+  }
+}
+
+async function pdfToPptxBytes(idxs, { editable, dpi, ocr = true }, setMsg) {
+  const slides = [];
+  let W = 0, H = 0, textBoxes = 0, pictures = 0, ocrPages = 0;
+  const scan = editable && ocr ? await pptOcrCopy(idxs, dpi, setMsg) : null;
+  try {
+    for (const [k, i] of idxs.entries()) {
+      setMsg(`${editable ? "Step 2 of 2 · " : ""}Building slide ${k + 1} of ${idxs.length} (page ${i + 1})…`);
+      await tick();
+      if (!editable) {
+        const p = await pageForSlide(i, { editable: false, dpi });
+        if (!k) { W = p.w; H = p.h; }
+        const s = Math.min(W / p.w, H / p.h), ox = (W - p.w * s) / 2, oy = (H - p.h * s) / 2;
+        const exact = Math.abs(p.w * s - W) < 0.5 && Math.abs(p.h * s - H) < 0.5;
+        slides.push({ image: { bytes: p.jpeg, ext: "jpeg", x: ox, y: oy, w: p.w * s, h: p.h * s, background: exact }, texts: [] });
+        continue;
+      }
+      const fromScan = scan && scan.doc && scan.pages.has(i);
+      const p = await wordPage(i, { dpi, doc: fromScan ? scan.doc : null, slide: true });
+      if (fromScan && p.scanned) ocrPages++;
+      if (!k) { W = p.w; H = p.h; }
+      // fit the page into the slide (pages of another shape are centred)
+      const s = Math.min(W / p.w, H / p.h), ox = (W - p.w * s) / 2, oy = (H - p.h * s) / 2;
+      const exact = Math.abs(p.w * s - W) < 0.5 && Math.abs(p.h * s - H) < 0.5;
+      const pics = p.figs.filter(f => f.kind !== "behind").map((f, j) => ({
+        bytes: f.bytes, ext: f.ext, name: `${f.raster ? "Picture" : "Drawing"} ${j + 1}`,
+        x: ox + f.x * s, y: oy + f.y * s, w: (f.x1 - f.x) * s, h: (f.y1 - f.y) * s,
+      }));
+      const sc = r => ({ ...r, size: r.size * s });
+      const texts = pptTextBoxes(p.items, p.scanned).map(b => ({
+        x: ox + b.x * s, y: oy + b.y * s, w: b.w * s, h: b.h * s,
+        paras: b.paras.map(q => ({ ...q, marL: q.marL * s, indent: q.indent * s, lnPts: q.lnPts && q.lnPts * s, lines: q.lines.map(l => l.map(sc)) })),
+      }));
+      textBoxes += texts.length; pictures += pics.length;
+      slides.push({ image: { bytes: p.bgJpeg, ext: "jpeg", x: ox, y: oy, w: p.w * s, h: p.h * s, background: exact, name: "Page background" }, pictures: pics, texts });
+    }
+  } finally { if (scan && scan.doc) { try { Promise.resolve((scan.doc.loadingTask || scan.doc).destroy?.()).catch(() => {}); } catch { } } }
   setMsg("Packing the presentation…"); await tick();
   const title = (S.libDoc && (() => { try { return S.libDoc.getTitle(); } catch { return ""; } })()) || baseName();
-  return { bytes: PptxWriter.build({ width: W, height: H, slides, title }), textBoxes };
+  return { bytes: PptxWriter.build({ width: W, height: H, slides, title }), textBoxes, pictures, ocrPages, ocrFailed: scan && scan.failed ? `${plural(scan.count, "scanned page")} stayed pictures: ${scan.failed}` : "" };
 }
 
 function pdfToPptxPanel() {
   let mode = "edit";
   const rf = rangeField("Pages", selDefault());
   const q = QUALITY_OPTS();
+  const ocr = checkbox("Read scanned pages first (OCR), so their text is editable too", true);
   const hint = el("p", { class: "hint", style: "margin-top:6px" });
-  const setHint = () => hint.textContent = mode === "edit"
-    ? "Text becomes editable text boxes, laid over a picture of everything else on the page (images, shapes, backgrounds). Fonts are matched by name; if one isn't installed, PowerPoint substitutes a similar font."
-    : "Each slide is a picture of the page: looks exactly like the PDF, but the text can't be edited.";
+  const setHint = () => {
+    hint.textContent = mode === "edit"
+      ? "Each slide is built in layers, at the same spots as on the page: the page background at the back, photos, logos and charts as separate pictures you can move, and the text as editable text boxes (a paragraph or list stays one box, with its original line breaks). Fonts are matched by name; if one isn't installed, PowerPoint substitutes a similar font."
+      : "Each slide is a picture of the page: looks exactly like the PDF, but nothing can be edited.";
+    ocr.row.style.display = mode === "edit" ? "" : "none";
+  };
   setHint();
   openPanel(panelCard("PDF → PowerPoint · Beta", "Each page becomes a slide in a .pptx file that opens in PowerPoint, Keynote, Google Slides and LibreOffice.",
-    el("div", { class: "beta-note" }, "Beta: each slide is a picture of the page with the text on top as editable boxes. Pictures, shapes and tables stay part of the background, and some layouts may need tidying."),
-    el("div", { class: "field" }, el("span", { class: "flabel" }, "Slides"), seg([["edit", "Editable text"], ["image", "Pictures only"]], mode, v => { mode = v; setHint(); }), hint),
+    el("div", { class: "beta-note" }, "Beta: works in two steps. Scanned pages are read first (OCR), then each slide is built page by page. Shapes and tables stay part of the background picture, and some layouts may need tidying."),
+    el("div", { class: "field" }, el("span", { class: "flabel" }, "Slides"), seg([["edit", "Editable"], ["image", "Pictures only"]], mode, v => { mode = v; setHint(); }), hint),
+    ocr.row,
     field("Picture quality", q), rf,
     actions(primary("Convert & download", () => task("Converting to PowerPoint…", async setMsg => {
       const idxs = rf.get();
-      const { bytes, textBoxes } = await pdfToPptxBytes(idxs, { editable: mode === "edit", dpi: +q.value }, setMsg);
-      downloadBlob(new Blob([bytes], { type: PPTX_MIME }), baseName() + ".pptx");
-      toast(`Saved ${plural(idxs.length, "slide")}` + (mode === "edit" ? ` with ${textBoxes} editable text box${textBoxes === 1 ? "" : "es"}` : ""), "ok");
+      const editable = mode === "edit";
+      const r = await pdfToPptxBytes(idxs, { editable, dpi: +q.value, ocr: ocr.input.checked }, setMsg);
+      downloadBlob(new Blob([r.bytes], { type: PPTX_MIME }), baseName() + ".pptx");
+      toast(`Saved ${plural(idxs.length, "slide")}` + (editable ? ` with ${r.textBoxes} text box${r.textBoxes === 1 ? "" : "es"} and ${plural(r.pictures, "picture")}` + (r.ocrPages ? `; ${plural(r.ocrPages, "scanned page")} read with OCR` : "") : ""), "ok", 7000);
+      if (r.ocrFailed) toast(r.ocrFailed, "", 12000);
     })))));
 }
 
@@ -7758,8 +7986,10 @@ function wordFontFor(fontObj, family) {
 }
 const BULLET_RE = /^([\u2022\u25AA\u25AB\u25CF\u25CB\u25E6\u2023\u2043\u2219\u00B7\u25A0\u25A1\u25C6\u25C7\u2756\u27A2\u2713\u2714\u2192\u25BA\u25B8\u2013\u2014*\-\uF0B7\uF0A7\uF076\uF0D8\uF0FC]|\(?(\d{1,3}|[a-zA-Z]|[ivxlcIVXLC]{1,5})[.)])$/;
 
-async function wordPage(i, { dpi }) {
-  const page = await S.viewDoc.getPage(i + 1);
+// doc: another pdf.js copy of the document (e.g. one with OCR text); slide: also return the page picture
+// without its text and without the pictures that become separate objects (PDF → PowerPoint)
+async function wordPage(i, { dpi, doc, slide }) {
+  const page = await (doc || S.viewDoc).getPage(i + 1);
   const vp1 = page.getViewport({ scale: 1, rotation: page.rotate });
   const scale = capScale(vp1.width, vp1.height, dpi / 72);
   const vp = page.getViewport({ scale, rotation: page.rotate });
@@ -7856,8 +8086,8 @@ async function wordPage(i, { dpi }) {
   if (scanned) {
     const d = g.getImageData(0, 0, canvas.width, canvas.height).data;
     for (const t of items) {
-      const x0 = Math.max(0, Math.floor(t.x * scale) - 1), x1 = Math.min(canvas.width - 1, Math.ceil(t.x1 * scale) + 1);
-      const y0 = Math.max(0, Math.floor((t.by - 0.78 * t.size) * scale)), y1 = Math.min(canvas.height - 1, Math.ceil((t.by + 0.24 * t.size) * scale));
+      const x0 = Math.max(0, Math.floor(t.x * scale) - 2), x1 = Math.min(canvas.width - 1, Math.ceil(t.x1 * scale) + 2);
+      const y0 = Math.max(0, Math.floor((t.by - 0.88 * t.size) * scale)), y1 = Math.min(canvas.height - 1, Math.ceil((t.by + 0.28 * t.size) * scale));
       if (x1 <= x0 || y1 <= y0) continue;
       // fill with the paper colour under the word: the commonest colour in it (letters cover less than half)
       const votes = new Map();
@@ -7865,6 +8095,20 @@ async function wordPage(i, { dpi }) {
       for (let ky = 0; ky <= 6; ky++) for (let kx = 0; kx <= 16; kx++) vote(Math.round(x0 + (x1 - x0) * kx / 16), Math.round(y0 + (y1 - y0) * ky / 6));
       let best = null;
       for (const v of votes.values()) if (!best || v.n > best.n) best = v;
+      // the ink colour: the pixels that stand out most from the paper (OCR text has no colour of its own)
+      if (t.color === "000000") {
+        const inks = [];
+        for (let cy = y0; cy <= y1; cy += 2) for (let cx = x0; cx <= x1; cx += 2) {
+          const o = (cy * canvas.width + cx) * 4, dd = Math.abs(d[o] - best.c[0]) + Math.abs(d[o + 1] - best.c[1]) + Math.abs(d[o + 2] - best.c[2]);
+          if (dd > 200) inks.push([dd, o]);
+        }
+        if (inks.length >= 6) {
+          inks.sort((a, b) => b[0] - a[0]);
+          const top = inks.slice(0, Math.max(3, inks.length >> 2)), avg = [0, 1, 2].map(c => top.reduce((n, [, o]) => n + d[o + c], 0) / top.length);
+          // near-greys are black text that the scanner lightened
+          if (Math.max(...avg) - Math.min(...avg) > 40) t.color = avg.map(v => Math.round(v).toString(16).padStart(2, "0")).join("").toUpperCase();
+        }
+      }
       g.fillStyle = `rgb(${best.c[0]},${best.c[1]},${best.c[2]})`;
       g.fillRect(x0, y0, x1 - x0, y1 - y0);
     }
@@ -7992,6 +8236,27 @@ async function wordPage(i, { dpi }) {
     f.bytes = await crop(f, f.kind === "figtext" ? full : canvas, photo ? "image/jpeg" : "image/png");
     out.push(f);
   }
+  let bgJpeg = null;
+  if (slide) {
+    // fill each separated picture's spot with the colour around it, so moving the picture leaves no copy behind
+    const d = g.getImageData(0, 0, canvas.width, canvas.height).data;
+    for (const f of out) {
+      if (f.kind === "behind") continue;
+      const x0 = Math.max(0, Math.floor(f.x * scale) - 2), y0 = Math.max(0, Math.floor(f.y * scale) - 2);
+      const x1 = Math.min(canvas.width - 1, Math.ceil(f.x1 * scale) + 2), y1 = Math.min(canvas.height - 1, Math.ceil(f.y1 * scale) + 2);
+      const votes = new Map();
+      const vote = (cx, cy) => { const o = (cy * canvas.width + cx) * 4; const k = (d[o] >> 4) << 8 | (d[o + 1] >> 4) << 4 | d[o + 2] >> 4; const v = votes.get(k); if (v) v.n++; else votes.set(k, { n: 1, c: [d[o], d[o + 1], d[o + 2]] }); };
+      for (let t = 0; t <= 32; t++) {
+        const cx = Math.round(x0 + (x1 - x0) * t / 32), cy = Math.round(y0 + (y1 - y0) * t / 32);
+        vote(cx, y0); vote(cx, y1); vote(x0, cy); vote(x1, cy);
+      }
+      let best = null;
+      for (const v of votes.values()) if (!best || v.n > best.n) best = v;
+      g.fillStyle = best ? `rgb(${best.c[0]},${best.c[1]},${best.c[2]})` : "#ffffff";
+      g.fillRect(x0 + 1, y0 + 1, x1 - x0 - 1, y1 - y0 - 1);
+    }
+    bgJpeg = new Uint8Array(await (await canvasToBlob(canvas, "image/jpeg", dpi >= 300 ? 0.9 : 0.86)).arrayBuffer());
+  }
   canvas.width = canvas.height = 0;
   if (full) full.width = full.height = 0;
   page.cleanup?.();
@@ -8001,7 +8266,7 @@ async function wordPage(i, { dpi }) {
     const g3 = c3.getContext("2d"); g3.fillStyle = `rgb(${paper[0]},${paper[1]},${paper[2]})`; g3.fillRect(0, 0, 8, 8);
     paperPng = new Uint8Array(await (await canvasToBlob(c3, "image/png")).arrayBuffer());
   }
-  return { w: W, h: H, items: items.filter(t => !t.inFig), figs: out, scanned, paperPng };
+  return { w: W, h: H, items: items.filter(t => !t.inFig), figs: out, scanned, paperPng, bgJpeg };
 }
 
 // text pieces → lines: [{x, x1, by, size, top, bottom, items}]
@@ -8684,7 +8949,7 @@ function docxToPdfPanel(initialFiles = []) {
   if (initialFiles.length) load(initialFiles[0]);
 }
 
-Object.assign(window.__pdf44ll || (window.__pdf44ll = {}), { DOCX, DocxWriter, pdfToDocxBytes, docxToPdfBytes, _word: { wordPage, wordLines, wordOrder, wordBlocks } });
+Object.assign(window.__pdf44ll || (window.__pdf44ll = {}), { DOCX, DocxWriter, pdfToDocxBytes, docxToPdfBytes, _word: { wordPage, wordLines, wordOrder, wordBlocks }, _ppt: { pptTextBoxes, pptOcrCopy, pdfToPptxBytes } });
 
 </script>
 </body>

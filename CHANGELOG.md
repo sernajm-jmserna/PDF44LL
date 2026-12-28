@@ -1,5 +1,18 @@
 # Changelog
 
+## 4.5
+
+### New
+- **PDF → PowerPoint, rebuilt (still beta).** It now works in two steps:
+  1. **Scanned pages are read first.** Pages with a picture and no text are read with OCR into a temporary copy (your document isn't changed), so their text becomes editable too. A checkbox turns this off.
+  2. **Each slide is built in layers, page by page,** with every object where it was on the page: the page background at the back, **photos, logos and charts as separate pictures** you can move or resize, and **text as editable text boxes**. A paragraph or a list is now one text box instead of one box per line, with its original line breaks, bullets and hanging indents, so the slide doesn't get rearranged. Links stay clickable. Text from scans is sized to span the same width as on the page and fit its column.
+- The progress box says which step it is on (step 1 of 2: reading scanned pages; step 2 of 2: building slide N).
+
+### Improved
+- **OCR finds the page layout** (columns, captions, side notes) the way Tesseract itself does, instead of reading the page as one block. Lines in side-by-side columns are no longer joined, so text copied from an OCR'd page follows the columns.
+- **OCR's invisible text** now uses one size and one baseline per line, so selecting text on an OCR'd page highlights even lines. Stray single marks that OCR wasn't sure about are left out.
+- PDF → Word: text on scanned pages is rubbed out of the background picture more cleanly.
+
 ## 4.4.1
 
 ### Changed
