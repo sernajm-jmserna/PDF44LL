@@ -1,5 +1,15 @@
 # Changelog
 
+## 4.4.1
+
+### Changed
+- **PDF → PowerPoint** and **PowerPoint → PDF** are now labelled **Beta** (on the tool cards, in the sidebar and in their panels, with a short note on what to expect) while they are being reworked.
+
+### Fixed
+- Dropping a PDF together with other files (an image, a Word or PowerPoint file) opened the PDF and skipped the rest without saying so. PDF44LL now tells you which files were skipped and how to open them.
+- OCR said "5 pages already had text and was skipped"; it now says "were" for more than one page.
+- The home page title was replaced by "PDF44LL — Robotic PDF Tools" as soon as the page loaded, so search engines that run scripts didn't see the real title. The page now keeps its own title while no document is open. The title and description are also shorter (60 and 139 characters), so search results show them in full.
+
 ## 4.4
 
 Reliability for heavy, long sessions, based on a load test (45 minutes of nonstop use, about 1,400 actions, plus 135 MB files, OCR and several tabs at once).
